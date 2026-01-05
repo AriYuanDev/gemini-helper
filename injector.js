@@ -5,6 +5,7 @@
  * 1. 注入滚动拦截脚本到 MAIN world
  * 2. 监听 DOM 变化检测生成状态
  * 3. 发送通知到 Service Worker
+ * 4. 隐藏 My Stuff 侧边栏
  */
 
 (function () {
@@ -29,6 +30,7 @@
     let currentState = GenerationState.IDLE;
     let lastResponseCount = 0;
     let debounceTimer = null;
+    let notificationEnabled = true;
 
     // 停止按钮选择器
     const STOP_BUTTON_SELECTORS = [
@@ -99,6 +101,7 @@
     }
 
     function sendNotification(type, message) {
+        if (!notificationEnabled) return;
         chrome.runtime.sendMessage({
             action: 'showNotification',
             type: type,
@@ -138,6 +141,91 @@
         debounceTimer = setTimeout(checkState, 500);
     }
 
+    // ==================== My Stuff 隐藏功能 ====================
+
+    const TOGGLE_BTN_CLASS = 'gemini-helper-toggle-btn';
+    let myStuffHideEnabled = true;
+
+    function hideMyStuff() {
+        if (!myStuffHideEnabled) return;
+
+        // 查找 My Stuff 侧边栏入口按钮
+        const myStuffIndicator = document.querySelector('[data-test-id="my-stuff-side-nav-entry-button"]');
+
+        if (myStuffIndicator) {
+            // 向上查找容器
+            const container = myStuffIndicator.closest('.side-nav-entry-container');
+
+            if (container) {
+                // 检查是否已添加过切换按钮
+                const prevSibling = container.previousElementSibling;
+                const hasButton = prevSibling && prevSibling.classList.contains(TOGGLE_BTN_CLASS);
+
+                if (!hasButton) {
+                    console.log('[Gemini 助手] 成功锁定 My Stuff 容器');
+                    addMyStuffToggle(container);
+                }
+            }
+        }
+    }
+
+    function addMyStuffToggle(target) {
+        // 隐藏目标
+        target.style.display = 'none';
+
+        // 创建切换按钮
+        const btn = document.createElement('div');
+        btn.classList.add(TOGGLE_BTN_CLASS);
+        btn.innerHTML = '<span>👁️ My Stuff</span>';
+
+        // 样式
+        btn.style.cssText = `
+            cursor: pointer;
+            margin: 6px 12px;
+            padding: 8px 0;
+            font-size: 13px;
+            color: #444746;
+            background: transparent;
+            border-radius: 100px;
+            text-align: center;
+            user-select: none;
+            transition: background 0.2s;
+            font-family: "Google Sans", sans-serif;
+        `;
+
+        // 悬停效果
+        btn.onmouseenter = () => btn.style.background = 'rgba(0,0,0,0.06)';
+        btn.onmouseleave = () => btn.style.background = 'transparent';
+
+        // 点击切换
+        btn.onclick = function () {
+            if (target.style.display === 'none') {
+                target.style.display = '';
+                btn.innerHTML = '<span>❌ 收起</span>';
+            } else {
+                target.style.display = 'none';
+                btn.innerHTML = '<span>👁️ My Stuff</span>';
+            }
+        };
+
+        // 插入页面
+        if (target.parentNode) {
+            target.parentNode.insertBefore(btn, target);
+        }
+    }
+
+    function removeMyStuffToggle() {
+        // 移除所有切换按钮并恢复显示
+        const buttons = document.querySelectorAll('.' + TOGGLE_BTN_CLASS);
+        buttons.forEach(btn => {
+            const nextSibling = btn.nextElementSibling;
+            if (nextSibling) {
+                nextSibling.style.display = '';
+            }
+            btn.remove();
+        });
+    }
+
     // ==================== MutationObserver ====================
 
     function initObserver() {
@@ -145,6 +233,7 @@
             for (const m of mutations) {
                 if (m.addedNodes.length || m.removedNodes.length || m.type === 'attributes') {
                     debouncedCheck();
+                    hideMyStuff();
                     break;
                 }
             }
@@ -159,6 +248,7 @@
 
         console.log('[Gemini 助手] DOM 观察器已启动');
         debouncedCheck();
+        hideMyStuff();
     }
 
     // ==================== 消息监听 ====================
@@ -168,15 +258,35 @@
             window.postMessage({ type: 'GEMINI_SCROLL_TOGGLE', enabled: message.enabled }, '*');
             sendResponse({ success: true });
         }
+        if (message.action === 'toggleNotification') {
+            notificationEnabled = message.enabled;
+            sendResponse({ success: true });
+        }
+        if (message.action === 'toggleMyStuffHide') {
+            myStuffHideEnabled = message.enabled;
+            if (myStuffHideEnabled) {
+                hideMyStuff();
+            } else {
+                removeMyStuffToggle();
+            }
+            sendResponse({ success: true });
+        }
         return true;
     });
 
     // ==================== 状态同步 ====================
 
     function syncState() {
-        chrome.storage.local.get(['scrollBlockerEnabled'], (result) => {
-            const enabled = result.scrollBlockerEnabled !== false;
-            window.postMessage({ type: 'GEMINI_SCROLL_TOGGLE', enabled: enabled }, '*');
+        chrome.storage.local.get(['scrollBlockerEnabled', 'notificationEnabled', 'myStuffHideEnabled'], (result) => {
+            const scrollEnabled = result.scrollBlockerEnabled !== false;
+            notificationEnabled = result.notificationEnabled !== false;
+            myStuffHideEnabled = result.myStuffHideEnabled !== false;
+
+            window.postMessage({ type: 'GEMINI_SCROLL_TOGGLE', enabled: scrollEnabled }, '*');
+
+            if (myStuffHideEnabled) {
+                hideMyStuff();
+            }
         });
     }
 
@@ -189,5 +299,9 @@
         syncState();
     }
 
+    // 轮询检查 My Stuff (Gemini 动态加载)
+    setInterval(hideMyStuff, 1000);
+
     console.log('[Gemini 助手] Content Script 已加载');
 })();
+

@@ -75,7 +75,8 @@ chrome.notifications.onClosed.addListener((notificationId) => {
 chrome.runtime.onInstalled.addListener(() => {
     chrome.storage.local.set({
         scrollBlockerEnabled: true,
-        notificationEnabled: true
+        notificationEnabled: true,
+        myStuffHideEnabled: true
     });
     console.log('[Gemini 助手] 扩展已安装，默认设置已初始化');
 });
