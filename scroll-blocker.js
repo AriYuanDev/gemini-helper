@@ -16,6 +16,8 @@
 
     window.__GEMINI_SCROLL_BLOCKED__ = true;  // 默认启用滚动拦截
     let isPageReady = false;
+    let isUserInteracting = false; // 用户交互标志
+    let interactionTimer = null;
 
     // ==================== 保存原始方法 ====================
 
@@ -37,18 +39,30 @@
         return true;
     }
 
-    function isUserTriggered() {
-        try {
-            const stack = new Error().stack || '';
-            const userPatterns = ['click', 'keydown', 'keyup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'wheel'];
-            for (const pattern of userPatterns) {
-                if (stack.toLowerCase().includes(pattern)) return true;
-            }
-            return false;
-        } catch (e) {
-            return false;
-        }
+    // 优化：使用事件监听代替 stack trace 检查
+    function handleUserInteraction() {
+        isUserInteracting = true;
+        if (interactionTimer) clearTimeout(interactionTimer);
+        // 100ms 内的滚动被认为是用户触发的
+        interactionTimer = setTimeout(() => {
+            isUserInteracting = false;
+        }, 100);
     }
+
+    function isUserTriggered() {
+        // 优先检查事件标志 (极快)
+        if (isUserInteracting) return true;
+
+        // 降级策略：仅在非常具体的情况下才可能需要 stack trace，但这里为了性能完全移除
+        // 如果发现误判，可以考虑加回 stack trace 作为备选，但目前通常没必要
+        return false;
+    }
+
+    // 监听用户交互事件
+    const interactionEvents = ['mousedown', 'mouseup', 'keydown', 'keyup', 'touchstart', 'touchend', 'wheel', 'click'];
+    interactionEvents.forEach(event => {
+        window.addEventListener(event, handleUserInteraction, { capture: true, passive: true });
+    });
 
     // ==================== 重写滚动方法 ====================
 
@@ -107,5 +121,5 @@
         }
     });
 
-    console.log('[Gemini 助手] 滚动拦截脚本已加载');
+    console.log('[Gemini 助手] 滚动拦截脚本已加载 (Optimized)');
 })();
