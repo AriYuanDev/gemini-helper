@@ -1,37 +1,13 @@
 /**
- * Gemini 助手 - Side Panel 脚本
+ * Gemini 助手 - Options 脚本
  */
 
 (function () {
     'use strict';
 
-    const settingsBtn = document.getElementById('settingsBtn');
-    const settingsOverlay = document.getElementById('settingsOverlay');
-    const closeSettingsBtn = document.getElementById('closeSettingsBtn');
-
     const scrollToggle = document.getElementById('scrollToggle');
     const notificationToggle = document.getElementById('notificationToggle');
     const myStuffToggle = document.getElementById('myStuffToggle');
-
-    // UI 切换逻辑
-    function toggleSettings() {
-        const isHidden = settingsOverlay.style.display === 'none';
-        settingsOverlay.style.display = isHidden ? 'flex' : 'none';
-    }
-
-    if (settingsBtn) settingsBtn.addEventListener('click', toggleSettings);
-    if (closeSettingsBtn) closeSettingsBtn.addEventListener('click', toggleSettings);
-
-    // 点击遮罩层关闭
-    if (settingsOverlay) {
-        settingsOverlay.addEventListener('click', (e) => {
-            if (e.target === settingsOverlay) {
-                toggleSettings();
-            }
-        });
-    }
-
-    // ==================== 状态管理 (复用自 popup.js) ====================
 
     // 加载状态
     function loadState() {

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini 助手设置</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f7;
+            display: flex;
+            justify-content: center;
+            padding-top: 50px;
+            margin: 0;
+            color: #333;
+        }
+
+        .settings-panel {
+            width: 100%;
+            max-width: 400px;
+            background: white;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .icon {
+            width: 48px;
+            height: 48px;
+        }
+
+        .panel-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #1a1a1a;
+        }
+
+        .feature {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #f9f9fb;
+            padding: 16px 20px;
+            border-radius: 12px;
+            margin-bottom: 16px;
+            transition: background 0.2s;
+        }
+
+        .feature:hover {
+            background: #f0f0f4;
+        }
+
+        .feature-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .feature-icon {
+            font-size: 20px;
+        }
+
+        .feature-label {
+            font-size: 15px;
+            font-weight: 500;
+        }
+
+        /* 开关样式 */
+        .toggle-switch {
+            position: relative;
+            width: 44px;
+            height: 24px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #e0e0e0;
+            transition: 0.3s;
+            border-radius: 24px;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        input:checked+.toggle-slider {
+            background-color: #667eea;
+        }
+
+        input:checked+.toggle-slider:before {
+            transform: translateX(20px);
+        }
+
+        .footer {
+            margin-top: 30px;
+            text-align: center;
+            font-size: 12px;
+            color: #999;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="settings-panel">
+        <div class="panel-header">
+            <img src="icons/icon48.png" class="icon" alt="Groovy">
+            <div class="panel-title">Gemini 助手设置</div>
+        </div>
+
+        <!-- 滚动阻止 -->
+        <div class="feature">
+            <div class="feature-info">
+                <span class="feature-icon">🛑</span>
+                <span class="feature-label">阻止自动滚动</span>
+            </div>
+            <label class="toggle-switch">
+                <input type="checkbox" id="scrollToggle">
+                <span class="toggle-slider"></span>
+            </label>
+        </div>
+
+        <!-- 生成通知 -->
+        <div class="feature">
+            <div class="feature-info">
+                <span class="feature-icon">🔔</span>
+                <span class="feature-label">生成完成通知</span>
+            </div>
+            <label class="toggle-switch">
+                <input type="checkbox" id="notificationToggle">
+                <span class="toggle-slider"></span>
+            </label>
+        </div>
+
+        <!-- My Stuff 隐藏 -->
+        <div class="feature">
+            <div class="feature-info">
+                <span class="feature-icon">👁️</span>
+                <span class="feature-label">隐藏 My Stuff</span>
+            </div>
+            <label class="toggle-switch">
+                <input type="checkbox" id="myStuffToggle">
+                <span class="toggle-slider"></span>
+            </label>
+        </div>
+
+        <div class="footer">
+            Version 1.2.0 • Designed for Gemini
+        </div>
+    </div>
+
+    <script src="options.js"></script>
+</body>
+
+</html>
