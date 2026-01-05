@@ -12,17 +12,9 @@
     'use strict';
 
     // ==================== 注入滚动拦截脚本 ====================
+    // 注：scroll-blocker.js 现已通过 manifest.json 直接注入到 MAIN world
+    // 这种方式兼容性更好，且支持 iframe
 
-    function injectScrollBlocker() {
-        const script = document.createElement('script');
-        script.src = chrome.runtime.getURL('scroll-blocker.js');
-        script.onload = function () { this.remove(); };
-        (document.head || document.documentElement).appendChild(script);
-        console.log('[Gemini 助手] 滚动拦截脚本已注入');
-    }
-
-    // 立即注入（document_start 时机）
-    injectScrollBlocker();
 
     // ==================== 生成状态监测 ====================
 

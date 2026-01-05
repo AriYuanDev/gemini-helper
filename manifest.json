@@ -33,18 +33,18 @@
       "js": [
         "injector.js"
       ],
-      "run_at": "document_start",
       "all_frames": true
-    }
-  ],
-  "web_accessible_resources": [
+    },
     {
-      "resources": [
-        "scroll-blocker.js"
-      ],
       "matches": [
         "https://gemini.google.com/*"
-      ]
+      ],
+      "js": [
+        "scroll-blocker.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
     }
   ]
 }
