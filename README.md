@@ -23,7 +23,7 @@
 | 🔔 **生成完成通知** | AI 回复生成完毕后发送桌面系统通知，包含前 30 字摘要，支持后台通知 |
 | 🛑 **阻止自动滚动** | 智能拦截 Gemini 在生成内容时的强制自动滚动，让阅读更连贯 |
 | ⬇️ **一键到底** | 右下角悬浮按钮，智能识别滚动容器，一键平滑滚动至对话底部 |
-| 🖼️ **侧边栏支持** | **[NEW]** 支持在 Chrome 侧边栏中打开 Gemini，并完美适配所有增强功能 |
+| 🖼️ **侧边栏支持** | 支持在 Chrome 侧边栏中打开 Gemini，并完美适配所有增强功能 |
 | 👁️ **隐藏 My Stuff** | 自动隐藏左侧栏底部的 "My Stuff" 区域，提供更纯净的界面 |
 | ⚡ **极致性能** | 采用事件驱动的交互检测 (Event Tracking)，零运行时开销，丝滑流畅 |
 | 📝 **Markdown 修复** | 修复部分 bold 语法 (`**text**`) 在流式输出时未正确渲染的问题 |
@@ -65,7 +65,7 @@
 ```mermaid
 graph TD
     User[用户操作] --> Popup[Popup 面板]
-    User --> SidePanel[侧边栏 (Iframe)]
+    User --> SidePanel["侧边栏 (Iframe)"]
     
     subgraph Chrome Extension
         Popup -->|打开| SidePanel
@@ -75,19 +75,19 @@ graph TD
         Background -->|DNR 规则| Network[网络请求]
         
         subgraph Content Scripts
-            Injector[injector.js (Isolated World)]
-            ScrollBlocker[scroll-blocker.js (Main World)]
+            Injector["injector.js (Isolated World)"]
+            ScrollBlocker["scroll-blocker.js (Main World)"]
         end
     end
     
     subgraph Gemini Page
         Injector -->|DOM 监听| MutationObserver
-        ScrollBlocker -->|拦截| ScrollAPI[原生滚动 API]
+        ScrollBlocker -->|拦截| ScrollAPI["原生滚动 API"]
     end
     
     Storage -->|配置变更| Injector
     Injector -->|消息转发| ScrollBlocker
-    Network -->|移除 header| CSP[X-Frame-Options / CSP]
+    Network -->|移除 header| CSP["X-Frame-Options / CSP"]
 ```
 
 ### 关键技术点
@@ -126,7 +126,7 @@ Gemini 的 DOM 结构复杂，滚动容器不一定是 `body`。我们采用多�
 
 ## 权限说明
 
-| 权限权限 | 用途 |
+| 权限 | 用途 |
 |---|---|
 | `sidePanel` | 允许在侧边栏打开 Gemini |
 | `declarativeNetRequestWithHostAccess` | 修改响应头以允许 Iframe 嵌入 (Bypass CSP) |
