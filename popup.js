@@ -51,6 +51,24 @@
     notificationToggle.addEventListener('change', (e) => saveNotificationState(e.target.checked));
     myStuffToggle.addEventListener('change', (e) => saveMyStuffState(e.target.checked));
 
+    // 打开侧边栏逻辑
+    const openSidePanelBtn = document.getElementById('openSidePanel');
+    if (openSidePanelBtn) {
+        openSidePanelBtn.addEventListener('click', () => {
+            // 需要 Chrome 116+ 且必须在用户手势下调用
+            if (chrome.sidePanel && chrome.sidePanel.open) {
+                chrome.windows.getCurrent({ populate: false }, (window) => {
+                    chrome.sidePanel.open({ windowId: window.id });
+                    window.close(); // 关闭 popup
+                });
+            } else {
+                alert('您的浏览器版本不支持侧边栏 API (需 Chrome 116+)');
+            }
+        });
+    }
+
+
+
     // 初始化
     loadState();
 })();

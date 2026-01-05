@@ -119,6 +119,34 @@
             text-align: center;
             padding-top: 6px;
         }
+
+        .action-btn {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: none;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            backdrop-filter: blur(5px);
+            transition: 0.2s;
+        }
+
+        .action-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-1px);
+        }
+
+        .action-btn:active {
+            transform: translateY(1px);
+        }
     </style>
 </head>
 
@@ -128,6 +156,10 @@
             <span class="header-icon">✨</span>
             <span class="title">Gemini 助手</span>
         </div>
+
+        <button id="openSidePanel" class="action-btn">
+            <span class="icon">🖼️</span> 打开侧边栏 (Gemini)
+        </button>
 
         <!-- 滚动阻止 -->
         <div class="feature">
