@@ -8,56 +8,38 @@
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: #f5f5f7;
-            display: flex;
-            justify-content: center;
-            padding-top: 50px;
+            background: #fff;
             margin: 0;
+            padding: 20px;
             color: #333;
+            width: 320px;
+            /* 显式设置宽度适配 modal */
         }
 
         .settings-panel {
             width: 100%;
-            max-width: 400px;
-            background: white;
-            padding: 30px;
-            border-radius: 16px;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
         }
 
-        .panel-header {
-            display: flex;
-            align-items: center;
-            gap: 15px;
-            margin-bottom: 30px;
-            padding-bottom: 20px;
-            border-bottom: 1px solid #eee;
-        }
-
-        .icon {
-            width: 48px;
-            height: 48px;
-        }
-
-        .panel-title {
-            font-size: 20px;
-            font-weight: 600;
-            color: #1a1a1a;
-        }
+        /* 移除原有的 panel-header */
 
         .feature {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            background: #f9f9fb;
-            padding: 16px 20px;
-            border-radius: 12px;
-            margin-bottom: 16px;
-            transition: background 0.2s;
+            background: #fff;
+            padding: 12px 0;
+            /* 减少内边距 */
+            border-bottom: 1px solid #f0f0f0;
+            /* 改为分割线样式 */
+            margin-bottom: 0;
+        }
+
+        .feature:last-child {
+            border-bottom: none;
         }
 
         .feature:hover {
-            background: #f0f0f4;
+            background: #fafafa;
         }
 
         .feature-info {
@@ -68,18 +50,20 @@
 
         .feature-icon {
             font-size: 20px;
+            width: 24px;
+            text-align: center;
         }
 
         .feature-label {
-            font-size: 15px;
+            font-size: 14px;
             font-weight: 500;
         }
 
         /* 开关样式 */
         .toggle-switch {
             position: relative;
-            width: 44px;
-            height: 24px;
+            width: 40px;
+            height: 22px;
         }
 
         .toggle-switch input {
@@ -97,7 +81,7 @@
             bottom: 0;
             background-color: #e0e0e0;
             transition: 0.3s;
-            border-radius: 24px;
+            border-radius: 22px;
         }
 
         .toggle-slider:before {
@@ -105,8 +89,8 @@
             content: "";
             height: 18px;
             width: 18px;
-            left: 3px;
-            bottom: 3px;
+            left: 2px;
+            bottom: 2px;
             background-color: white;
             transition: 0.3s;
             border-radius: 50%;
@@ -114,17 +98,18 @@
         }
 
         input:checked+.toggle-slider {
-            background-color: #667eea;
+            background-color: #1a73e8;
+            /* Chrome 蓝 */
         }
 
         input:checked+.toggle-slider:before {
-            transform: translateX(20px);
+            transform: translateX(18px);
         }
 
         .footer {
-            margin-top: 30px;
+            margin-top: 20px;
             text-align: center;
-            font-size: 12px;
+            font-size: 11px;
             color: #999;
         }
     </style>
@@ -132,10 +117,7 @@
 
 <body>
     <div class="settings-panel">
-        <div class="panel-header">
-            <img src="icons/icon48.png" class="icon" alt="Groovy">
-            <div class="panel-title">Gemini 助手设置</div>
-        </div>
+        <!-- 移除 redundant header -->
 
         <!-- 滚动阻止 -->
         <div class="feature">
@@ -174,7 +156,7 @@
         </div>
 
         <div class="footer">
-            Version 1.2.0 • Designed for Gemini
+            Version 1.2.0
         </div>
     </div>
 
