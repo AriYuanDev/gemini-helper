@@ -238,16 +238,91 @@
         });
     }
 
+    // ==================== Markdown 渲染修复 ====================
+
+    function fixMarkdownRendering() {
+        for (const selector of RESPONSE_SELECTORS) {
+            const containers = document.querySelectorAll(selector);
+            for (const container of containers) {
+                // 使用 TreeWalker 遍历所有文本节点
+                const walker = document.createTreeWalker(
+                    container,
+                    NodeFilter.SHOW_TEXT,
+                    null,
+                    false
+                );
+
+                const nodesToReplace = [];
+                let node;
+                while (node = walker.nextNode()) {
+                    // 正则匹配 **bold**
+                    // 注意：这里简单的匹配可能会误伤，但在当前语境下（Gemini回复）一般是安全的
+                    // 我们只匹配成对的 **，且中间有内容
+                    const text = node.nodeValue;
+                    if (text && text.includes('**')) {
+                        // 简单的正则匹配：\*\*(.*?)\*\*
+                        // 使用非贪婪模式
+                        const regex = /\*\*(.*?)\*\*/g;
+                        if (regex.test(text)) {
+                            nodesToReplace.push(node);
+                        }
+                    }
+                }
+
+                // 执行替换
+                for (const node of nodesToReplace) {
+                    const fragment = document.createDocumentFragment();
+                    const text = node.nodeValue;
+                    let lastIndex = 0;
+
+                    // 重置正则
+                    const regex = /\*\*(.*?)\*\*/g;
+                    let match;
+
+                    while ((match = regex.exec(text)) !== null) {
+                        // 添加匹配前的纯文本
+                        if (match.index > lastIndex) {
+                            fragment.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+                        }
+
+                        // 添加加粗元素
+                        const strong = document.createElement('strong');
+                        strong.textContent = match[1];
+                        fragment.appendChild(strong);
+
+                        lastIndex = regex.lastIndex;
+                    }
+
+                    // 添加剩余文本
+                    if (lastIndex < text.length) {
+                        fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
+                    }
+
+                    node.parentNode.replaceChild(fragment, node);
+                }
+            }
+        }
+    }
+
     // ==================== MutationObserver ====================
 
     function initObserver() {
         const observer = new MutationObserver((mutations) => {
+            let shouldCheck = false;
             for (const m of mutations) {
                 if (m.addedNodes.length || m.removedNodes.length || m.type === 'attributes') {
-                    debouncedCheck();
-                    hideMyStuff();
+                    shouldCheck = true;
                     break;
                 }
+            }
+
+            if (shouldCheck) {
+                debouncedCheck();
+                hideMyStuff();
+                // 由于 Markdown 修复操作 DOM，需要小心避免死循环
+                // 这里不做去抖动，因为文本替换后会再次触发 Observer
+                // 但因为我们的逻辑是查找 **，替换后就没有 ** 了，所以理论上是收敛的
+                fixMarkdownRendering();
             }
         });
 
@@ -261,6 +336,7 @@
         console.log('[Gemini 助手] DOM 观察器已启动');
         debouncedCheck();
         hideMyStuff();
+        fixMarkdownRendering();
     }
 
     // ==================== 消息监听 ====================
