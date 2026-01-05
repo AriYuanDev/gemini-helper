@@ -102,12 +102,24 @@
 
     function sendNotification(type, message) {
         if (!notificationEnabled) return;
-        chrome.runtime.sendMessage({
-            action: 'showNotification',
-            type: type,
-            message: message,
-            url: window.location.href
-        });
+        // 检查扩展上下文是否有效
+        if (!chrome.runtime?.id) {
+            console.log('[Gemini 助手] 扩展上下文已失效，请刷新页面');
+            return;
+        }
+        try {
+            chrome.runtime.sendMessage({
+                action: 'showNotification',
+                type: type,
+                message: message,
+                url: window.location.href
+            }, () => {
+                // 忽略可能的错误
+                if (chrome.runtime.lastError) { /* 静默处理 */ }
+            });
+        } catch (e) {
+            // 静默处理
+        }
     }
 
     function checkState() {
