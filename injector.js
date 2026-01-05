@@ -362,6 +362,104 @@
         return true;
     });
 
+    // ==================== 滚动到底部按钮 ====================
+
+    function addScrollToBottomButton() {
+        const BUTTON_ID = 'gemini-scroll-bottom-btn';
+        if (document.getElementById(BUTTON_ID)) return;
+
+        const btn = document.createElement('div');
+        btn.id = BUTTON_ID;
+        btn.innerHTML = `
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+                <path d="M11 4H13V16L18.5 10.5L19.92 11.92L12 19.84L4.08 11.92L5.5 10.5L11 16V4Z" />
+            </svg>
+        `;
+
+        btn.style.cssText = `
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 48px;
+            height: 48px;
+            background-color: #f1f3f4;
+            color: #444746;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            z-index: 9999;
+            transition: all 0.2s;
+            opacity: 0.8;
+        `;
+
+        btn.onmouseenter = () => {
+            btn.style.backgroundColor = '#e3e3e3';
+            btn.style.opacity = '1';
+            btn.style.transform = 'translateY(-2px)';
+            btn.style.boxShadow = '0 6px 8px rgba(0, 0, 0, 0.15)';
+        };
+
+        btn.onmouseleave = () => {
+            btn.style.backgroundColor = '#f1f3f4';
+            btn.style.opacity = '0.8';
+            btn.style.transform = 'translateY(0)';
+            btn.style.boxShadow = '0 4px 6px rgba(0, 0, 0, 0.1)';
+        };
+
+        btn.onclick = (e) => {
+            e.stopPropagation();
+            console.log('[Gemini 助手] 滚动按钮被点击');
+
+            // 视觉反馈
+            btn.style.transform = 'scale(0.9)';
+            setTimeout(() => btn.style.transform = 'scale(1)', 100);
+
+            let scrolled = false;
+
+            // 1. 尝试 Window 滚动
+            if (document.body.scrollHeight > window.innerHeight) {
+                window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+                scrolled = true;
+            }
+
+            // 2. 遍历页面上所有可能的滚动容器
+            // 这是一个比较暴力的做法，但能确保找到那个隐藏的滚动容器
+            const allElements = document.querySelectorAll('*');
+            for (const el of allElements) {
+                // 快速过滤：必须有溢出内容
+                if (el.scrollHeight > el.clientHeight && el.clientHeight > 0) {
+                    const style = window.getComputedStyle(el);
+                    // 检查是否是滚动容器
+                    if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
+                        // 排除 body (已经在上面处理)
+                        if (el !== document.body && el !== document.documentElement) {
+                            // 只有当实际上可以滚动时（不在底部）才滚动
+                            // 或者强制滚动以防万一
+                            el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+                            scrolled = true;
+                            // console.log('Scrolled element:', el);
+                        }
+                    }
+                }
+            }
+
+            // 3. 再次触发 End 键模拟
+            document.dispatchEvent(new KeyboardEvent('keydown', {
+                key: 'End', keyCode: 35, which: 35, code: 'End',
+                bubbles: true, cancelable: true
+            }));
+
+            if (!scrolled) {
+                console.log('[Gemini 助手] 未找到可滚动的容器');
+            }
+        };
+
+        document.body.appendChild(btn);
+    }
+
     // ==================== 状态同步 ====================
 
     function syncState() {
@@ -381,10 +479,15 @@
     // ==================== 初始化 ====================
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => { initObserver(); syncState(); });
+        document.addEventListener('DOMContentLoaded', () => {
+            initObserver();
+            syncState();
+            addScrollToBottomButton();
+        });
     } else {
         initObserver();
         syncState();
+        addScrollToBottomButton();
     }
 
     // 轮询检查 My Stuff (Gemini 动态加载)

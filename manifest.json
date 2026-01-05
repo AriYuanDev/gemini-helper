@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Gemini 助手",
-  "version": "1.0.0",
-  "description": "Gemini 增强工具：生成完成通知 + 滚动阻止 + 隐藏 My Stuff",
+  "version": "1.1.0",
+  "description": "Gemini 增强工具：生成完成通知 + 滚动阻止 + Markdown 修复 + 一键到底",
   "author": "Gemini Helper",
   "permissions": [
     "notifications",
