@@ -6,14 +6,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gemini 助手设置</title>
     <style>
+        * {
+            box-sizing: border-box;
+            /* 关键：防止 padding 撑大布局 */
+        }
+
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: #fff;
             margin: 0;
-            padding: 20px;
+            padding: 16px 20px;
+            /* 调整内边距 */
             color: #333;
-            width: 320px;
-            /* 显式设置宽度适配 modal */
+            min-width: 520px;
+            /* 强制撑开宽度以适配 Chrome 默认 Modal 大小 */
+            font-size: 14px;
         }
 
         .settings-panel {
@@ -25,9 +32,10 @@
         .feature {
             display: flex;
             align-items: center;
+            /* 确保垂直居中对齐 */
             justify-content: space-between;
             background: #fff;
-            padding: 12px 0;
+            padding: 14px 0;
             /* 减少内边距 */
             border-bottom: 1px solid #f0f0f0;
             /* 改为分割线样式 */
@@ -39,24 +47,33 @@
         }
 
         .feature:hover {
-            background: #fafafa;
+            background-color: #fafafa;
         }
 
         .feature-info {
             display: flex;
             align-items: center;
             gap: 12px;
+            flex: 1;
+            /* 让文字区域占据剩余空间 */
         }
 
         .feature-icon {
-            font-size: 20px;
+            font-size: 18px;
             width: 24px;
-            text-align: center;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            /* 可选：增加一点圆角背景让图标更规整 */
         }
 
         .feature-label {
             font-size: 14px;
             font-weight: 500;
+            color: #1f1f1f;
+            line-height: 1.4;
         }
 
         /* 开关样式 */
@@ -64,6 +81,9 @@
             position: relative;
             width: 40px;
             height: 22px;
+            flex-shrink: 0;
+            /* 防止开关被压缩 */
+            margin-left: 12px;
         }
 
         .toggle-switch input {
@@ -94,7 +114,7 @@
             background-color: white;
             transition: 0.3s;
             border-radius: 50%;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
         }
 
         input:checked+.toggle-slider {
@@ -107,10 +127,10 @@
         }
 
         .footer {
-            margin-top: 20px;
+            margin-top: 15px;
             text-align: center;
             font-size: 11px;
-            color: #999;
+            color: #9aa0a6;
         }
     </style>
 </head>
