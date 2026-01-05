@@ -1,20 +1,44 @@
 /**
- * Gemini 助手 - Popup 脚本
+ * Gemini 助手 - Side Panel 脚本
  */
 
 (function () {
     'use strict';
 
+    const settingsBtn = document.getElementById('settingsBtn');
+    const settingsOverlay = document.getElementById('settingsOverlay');
+    const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+
     const scrollToggle = document.getElementById('scrollToggle');
     const notificationToggle = document.getElementById('notificationToggle');
     const myStuffToggle = document.getElementById('myStuffToggle');
 
+    // UI 切换逻辑
+    function toggleSettings() {
+        const isHidden = settingsOverlay.style.display === 'none';
+        settingsOverlay.style.display = isHidden ? 'flex' : 'none';
+    }
+
+    if (settingsBtn) settingsBtn.addEventListener('click', toggleSettings);
+    if (closeSettingsBtn) closeSettingsBtn.addEventListener('click', toggleSettings);
+
+    // 点击遮罩层关闭
+    if (settingsOverlay) {
+        settingsOverlay.addEventListener('click', (e) => {
+            if (e.target === settingsOverlay) {
+                toggleSettings();
+            }
+        });
+    }
+
+    // ==================== 状态管理 (复用自 popup.js) ====================
+
     // 加载状态
     function loadState() {
         chrome.storage.local.get(['scrollBlockerEnabled', 'notificationEnabled', 'myStuffHideEnabled'], (result) => {
-            scrollToggle.checked = result.scrollBlockerEnabled !== false;
-            notificationToggle.checked = result.notificationEnabled !== false;
-            myStuffToggle.checked = result.myStuffHideEnabled !== false;
+            if (scrollToggle) scrollToggle.checked = result.scrollBlockerEnabled !== false;
+            if (notificationToggle) notificationToggle.checked = result.notificationEnabled !== false;
+            if (myStuffToggle) myStuffToggle.checked = result.myStuffHideEnabled !== false;
         });
     }
 
@@ -47,27 +71,9 @@
     }
 
     // 事件监听
-    scrollToggle.addEventListener('change', (e) => saveScrollState(e.target.checked));
-    notificationToggle.addEventListener('change', (e) => saveNotificationState(e.target.checked));
-    myStuffToggle.addEventListener('change', (e) => saveMyStuffState(e.target.checked));
-
-    // 打开侧边栏逻辑
-    const openSidePanelBtn = document.getElementById('openSidePanel');
-    if (openSidePanelBtn) {
-        openSidePanelBtn.addEventListener('click', () => {
-            // 需要 Chrome 116+ 且必须在用户手势下调用
-            if (chrome.sidePanel && chrome.sidePanel.open) {
-                chrome.windows.getCurrent({ populate: false }, (win) => {
-                    chrome.sidePanel.open({ windowId: win.id });
-                    window.close(); // 关闭 popup
-                });
-            } else {
-                alert('您的浏览器版本不支持侧边栏 API (需 Chrome 116+)');
-            }
-        });
-    }
-
-
+    if (scrollToggle) scrollToggle.addEventListener('change', (e) => saveScrollState(e.target.checked));
+    if (notificationToggle) notificationToggle.addEventListener('change', (e) => saveNotificationState(e.target.checked));
+    if (myStuffToggle) myStuffToggle.addEventListener('change', (e) => saveMyStuffState(e.target.checked));
 
     // 初始化
     loadState();
