@@ -57,8 +57,8 @@
         openSidePanelBtn.addEventListener('click', () => {
             // 需要 Chrome 116+ 且必须在用户手势下调用
             if (chrome.sidePanel && chrome.sidePanel.open) {
-                chrome.windows.getCurrent({ populate: false }, (window) => {
-                    chrome.sidePanel.open({ windowId: window.id });
+                chrome.windows.getCurrent({ populate: false }, (win) => {
+                    chrome.sidePanel.open({ windowId: win.id });
                     window.close(); // 关闭 popup
                 });
             } else {

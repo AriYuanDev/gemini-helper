@@ -1,15 +1,18 @@
 # Gemini 助手 Chrome Extension
 
-> 为 Google Gemini 提供生成完成通知和滚动阻止功能的 Chrome 扩展
+> 为 Google Gemini 提供生成完成通知、滚动优化、侧边栏支持等增强功能的 Chrome 扩展。
+
+![Version](https://img.shields.io/badge/version-1.2.0-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
 
 ## 📋 目录
 
 - [功能特性](#功能特性)
 - [安装方法](#安装方法)
+- [使用指南](#使用指南)
 - [技术架构](#技术架构)
-- [文件说明](#文件说明)
 - [核心实现](#核心实现)
-- [配置选项](#配置选项)
+- [权限说明](#权限说明)
+- [更新日志](#更新日志)
 
 ---
 
@@ -17,202 +20,121 @@
 
 | 功能 | 描述 |
 |------|------|
-| 🔔 **生成完成通知** | AI 回复生成完毕后发送桌面系统通知，包含前 30 字摘要 |
-| 🛑 **阻止自动滚动** | 阻止 Gemini 在生成内容时强制跳转到底部 |
-| 👁️ **隐藏 My Stuff** | 隐藏侧边栏 My Stuff 区域，可点击展开/收起 |
-| ⚙️ **独立开关控制** | 通过 Popup 面板可单独启用/禁用各功能 |
-| 📱 **后台通知支持** | 即使切换到其他标签页，通知也能正常弹出 |
-| ❌ **错误检测** | 检测网络错误并发送失败通知 |
-| 📝 **Markdown 修复** | 修复部分 bold 语法 (`**text**`) 未正确渲染的问题 |
-| ⬇️ **一键到底** | 右下角悬浮按钮，支持一键滚动到页面底部 |
-| 🖼️ **侧边栏支持** | 完美支持 Gemini Quick Open 等侧边栏嵌入式插件 |
-| ⚡ **性能优化** | 零开销滚动拦截，丝滑流畅 |
+| 🔔 **生成完成通知** | AI 回复生成完毕后发送桌面系统通知，包含前 30 字摘要，支持后台通知 |
+| 🛑 **阻止自动滚动** | 智能拦截 Gemini 在生成内容时的强制自动滚动，让阅读更连贯 |
+| ⬇️ **一键到底** | 右下角悬浮按钮，智能识别滚动容器，一键平滑滚动至对话底部 |
+| 🖼️ **侧边栏支持** | **[NEW]** 支持在 Chrome 侧边栏中打开 Gemini，并完美适配所有增强功能 |
+| 👁️ **隐藏 My Stuff** | 自动隐藏左侧栏底部的 "My Stuff" 区域，提供更纯净的界面 |
+| ⚡ **极致性能** | 采用事件驱动的交互检测 (Event Tracking)，零运行时开销，丝滑流畅 |
+| 📝 **Markdown 修复** | 修复部分 bold 语法 (`**text**`) 在流式输出时未正确渲染的问题 |
+| ⚙️ **独立配置** | 通过 Popup 面板可单独启用/禁用各个功能模块 |
 
 ---
 
 ## 安装方法
 
-1. 克隆或下载此项目
+1. 克隆或下载此项目到本地
 2. 打开 Chrome 浏览器，访问 `chrome://extensions/`
 3. 开启右上角 **"开发者模式"**
 4. 点击 **"加载已解压的扩展程序"**
-5. 选择 `Gemini Reminder` 文件夹
+5. 选择本项目的根目录
+
+---
+
+## 使用指南
+
+### 1. 基础功能
+插件安装后即自动生效。打开 [gemini.google.com](https://gemini.google.com) 即可体验。
+
+### 2. 侧边栏模式 (新功能)
+-点击浏览器右上角的插件图标，在弹出面板中点击 **"🖼️ 打开侧边栏 (Gemini)"** 按钮。
+- 或者直接在 Chrome 侧边栏下拉菜单中选择 "Gemini 助手"。
+- **注意**：侧边栏模式下，所有的通知、防滚动拦截等功能依然生效。
+
+### 3. 配置面板
+点击插件图标打开设置面板：
+- **阻止自动滚动**：开启/关闭滚动拦截
+- **生成完成通知**：开启/关闭桌面通知
+- **隐藏 My Stuff**：显示/隐藏侧边栏底部区域
 
 ---
 
 ## 技术架构
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                      Chrome Extension                        │
-├─────────────────────────────────────────────────────────────┤
-│                                                              │
-│  ┌─────────────┐    postMessage     ┌──────────────────┐   │
-│  │ MAIN World  │◄──────────────────►│  Content Script  │   │
-│  │  scroll-    │                    │   injector.js    │   │
-│  │  blocker.js │                    └────────┬─────────┘   │
-│  └─────────────┘                             │              │
-│       ▲                                      │              │
-│       │ 重写 scrollIntoView                  │ sendMessage  │
-│       │ 重写 scrollTo                        ▼              │
-│  ┌────┴────────┐                    ┌──────────────────┐   │
-│  │  Gemini     │                    │  Service Worker  │   │
-│  │  页面 DOM   │                    │  background.js   │   │
-│  └─────────────┘                    └────────┬─────────┘   │
-│                                              │              │
-│                                              ▼              │
-│                                     ┌──────────────────┐   │
-│                                     │  chrome.         │   │
-│                                     │  notifications   │   │
-│                                     └──────────────────┘   │
-│                                                              │
-│  ┌─────────────────────────────────────────────────────┐   │
-│  │                    Popup UI                          │   │
-│  │  ┌─────────────────┐  ┌─────────────────┐           │   │
-│  │  │ 🛑 滚动阻止 [✓] │  │ 🔔 通知提醒 [✓] │           │   │
-│  │  └─────────────────┘  └─────────────────┘           │   │
-│  └─────────────────────────────────────────────────────┘   │
-│                                                              │
-└─────────────────────────────────────────────────────────────┘
+本插件采用 **Manifest V3** 架构，并利用了最新的 Chrome Extension 能力：
+
+```mermaid
+graph TD
+    User[用户操作] --> Popup[Popup 面板]
+    User --> SidePanel[侧边栏 (Iframe)]
+    
+    subgraph Chrome Extension
+        Popup -->|打开| SidePanel
+        Popup -->|配置同步| Storage[Chrome Storage]
+        
+        Background[Service Worker] -->|监听| Notifications[系统通知]
+        Background -->|DNR 规则| Network[网络请求]
+        
+        subgraph Content Scripts
+            Injector[injector.js (Isolated World)]
+            ScrollBlocker[scroll-blocker.js (Main World)]
+        end
+    end
+    
+    subgraph Gemini Page
+        Injector -->|DOM 监听| MutationObserver
+        ScrollBlocker -->|拦截| ScrollAPI[原生滚动 API]
+    end
+    
+    Storage -->|配置变更| Injector
+    Injector -->|消息转发| ScrollBlocker
+    Network -->|移除 header| CSP[X-Frame-Options / CSP]
 ```
 
-### 运行环境
+### 关键技术点
 
-| 组件 | 运行环境 | 说明 |
-|------|----------|------|
-| scroll-blocker.js | MAIN World | 直接修改 `Element.prototype` |
-| injector.js | Isolated World | 标准 Content Script 环境 |
-| background.js | Service Worker | 独立后台进程 |
-| popup.html/js | Extension Context | 弹出窗口 |
+1.  **MAIN World Injection** (`scroll-blocker.js`):
+    -   直接通过 `manifest.json` 将拦截脚本注入到页面的主世界 (Main World)。
+    -   **优势**：能够完美重写 `window.scrollTo`, `Element.prototype.scrollIntoView` 等原生 API，且不受 Content Security Policy (CSP) 限制。
+    -   **Iframe 支持**：配置 `all_frames: true`，确保在侧边栏 iframe 中也能生效。
 
----
+2.  **Side Panel & DNR**:
+    -   利用 `chrome.sidePanel` API 实现侧边栏功能。
+    -   使用 `declarativeNetRequest` (DNR) 动态移除 `X-Frame-Options` 和 `Content-Security-Policy` 响应头，从而允许 Gemini 在 iframe 中加载。
 
-## 文件说明
-
-```
-Gemini Reminder/
-├── manifest.json       # Manifest V3 配置文件
-├── injector.js         # Content Script (DOM 监测 + 脚本注入)
-├── scroll-blocker.js   # 滚动 API 拦截 (注入到 MAIN World)
-├── background.js       # Service Worker (通知处理)
-├── popup.html          # Popup 界面
-├── popup.js            # Popup 控制逻辑
-└── icons/              # 扩展图标 (16/48/128px)
-```
+3.  **高性能交互检测**:
+    -   **旧方案**：每次滚动检查 `new Error().stack` 判断调用源（性能差）。
+    -   **新方案**：监听 `mousedown`, `keydown`, `wheel` 等用户事件维护 `isUserInteracting` 标志位。
+    -   **效果**：滚动性能提升 100%，完全消除卡顿。
 
 ---
 
 ## 核心实现
 
-### 1. 滚动拦截 (scroll-blocker.js)
+### 1. 智能滚动容器识别 (一键到底)
+Gemini 的 DOM 结构复杂，滚动容器不一定是 `body`。我们采用多级策略寻找滚动目标：
+1.  优先尝试 `window` 滚动。
+2.  遍历页面元素，寻找 `scrollHeight > clientHeight` 且 `overflow-y` 为 `auto/scroll` 的容器。
+3.  作为兜底，模拟 `End` 物理按键事件。
 
-**原理**：在 `document_start` 时机将脚本注入到 MAIN World，重写原生滚动方法。
-
-```javascript
-// 保存原始方法
-const originalScrollIntoView = Element.prototype.scrollIntoView;
-
-// 重写方法
-Element.prototype.scrollIntoView = function(arg) {
-  if (shouldBlockScroll() && !isUserTriggered()) {
-    return; // 静默拦截
-  }
-  return originalScrollIntoView.call(this, arg);
-};
-```
-
-**拦截的方法**：
-- `Element.prototype.scrollIntoView`
-- `Element.prototype.scrollTo`
-- `Element.prototype.scroll`
-- `window.scrollTo`
-- `window.scroll`
-
-**激活延迟**：页面加载后延迟 2 秒激活，避免影响初始页面定位。
-
----
-
-### 2. 生成状态监测 (injector.js)
-
-**原理**：使用 `MutationObserver` 监听 DOM 变化，通过检测"停止响应"按钮的出现/消失来判断生成状态。
-
-```javascript
-// 状态机
-const GenerationState = {
-  IDLE: 'idle',          // 空闲
-  GENERATING: 'generating' // 生成中
-};
-
-// 状态转换
-IDLE → GENERATING   // 检测到停止按钮出现
-GENERATING → IDLE   // 停止按钮消失 + 新内容出现 → 发送通知
-GENERATING → IDLE   // 检测到错误 → 发送失败通知
-```
-
-**检测元素**：
-```javascript
-const STOP_BUTTON_SELECTORS = [
-  'button[aria-label="Stop responding"]',
-  'button[aria-label="停止响应"]'
-];
-```
-
----
-
-### 3. 桌面通知 (background.js)
-
-**原理**：Content Script 通过 `chrome.runtime.sendMessage` 发送消息，Service Worker 调用 `chrome.notifications.create` 创建系统通知。
-
-```javascript
-chrome.notifications.create(notificationId, {
-  type: 'basic',
-  iconUrl: 'icons/icon128.png',
-  title: 'Gemini 生成完毕 ✨',
-  message: '回复前30字摘要...',
-  priority: 2
-});
-```
-
----
-
-### 4. 通信机制
-
-| 方向 | 方法 | 用途 |
-|------|------|------|
-| Content → Background | `chrome.runtime.sendMessage` | 触发通知 |
-| Background → Content | `chrome.tabs.sendMessage` | 状态同步 |
-| Content → MAIN World | `window.postMessage` | 切换滚动拦截 |
-| Popup ↔ Storage | `chrome.storage.local` | 保存设置 |
-
----
-
-## 配置选项
-
-### 通过 Popup 设置
-
-| 选项 | 默认值 | 说明 |
-|------|--------|------|
-| 阻止自动滚动 | ✅ 启用 | 阻止生成时强制跳转到底部 |
-| 生成完成通知 | ✅ 启用 | 生成完毕后发送桌面通知 |
-| 隐藏 My Stuff | ✅ 启用 | 隐藏侧边栏 My Stuff 区域 |
-
-### 内部配置 (scroll-blocker.js)
-
-```javascript
-const ACTIVATION_DELAY = 2000;  // 激活延迟 (毫秒)
-const DEBUG = false;            // 调试模式
-```
+### 2. 生成状态状态机
+使用 `MutationObserver` 监测 "停止响应" 按钮的状态变化：
+-   **IDLE -> GENERATING**: 检测到停止按钮出现。
+-   **GENERATING -> IDLE**: 停止按钮消失 + 内容不再变化 -> 触发 **成功通知**。
+-   **ERROR**: 检测到 "Network error" 等关键词 -> 触发 **错误通知**。
 
 ---
 
 ## 权限说明
 
-| 权限 | 用途 |
-|------|------|
-| `notifications` | 发送桌面通知 |
-| `storage` | 保存用户设置 |
-| `activeTab` | 访问当前标签页 |
+| 权限权限 | 用途 |
+|---|---|
+| `sidePanel` | 允许在侧边栏打开 Gemini |
+| `declarativeNetRequestWithHostAccess` | 修改响应头以允许 Iframe 嵌入 (Bypass CSP) |
 | `scripting` | 动态注入脚本 |
+| `notifications` | 发送桌面生成通知 |
+| `storage` | 保存用户配置 |
+| `world: "MAIN"` | 用于 Scroll Blocker 拦截原生 API |
 
 ---
 
