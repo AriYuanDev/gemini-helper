@@ -116,27 +116,16 @@
 
     function checkState() {
         const stopVisible = isStopButtonVisible();
-        const error = detectError();
-        const responseCount = getResponseCount();
 
         if (currentState === GenerationState.IDLE && stopVisible) {
             currentState = GenerationState.GENERATING;
-            lastResponseCount = responseCount;
             console.log('[Gemini 助手] 开始生成...');
         }
-        else if (currentState === GenerationState.GENERATING) {
-            if (error) {
-                sendNotification('error', error);
-                currentState = GenerationState.IDLE;
-                console.log('[Gemini 助手] 生成失败');
-            }
-            else if (!stopVisible && responseCount >= lastResponseCount) {
-                const summary = getLatestResponseSummary();
-                sendNotification('success', summary);
-                lastResponseCount = responseCount;
-                currentState = GenerationState.IDLE;
-                console.log('[Gemini 助手] 生成完成');
-            }
+        else if (currentState === GenerationState.GENERATING && !stopVisible) {
+            // 本地检测（在前台时更快响应）
+            // 后台检测由 webRequest API 负责
+            currentState = GenerationState.IDLE;
+            console.log('[Gemini 助手] 本地检测到生成完成');
         }
     }
 
@@ -355,15 +344,34 @@
     function initObserver() {
         const observer = new MutationObserver((mutations) => {
             let shouldCheck = false;
+            let stopButtonRemoved = false;
+
             for (const m of mutations) {
                 if (m.addedNodes.length || m.removedNodes.length || m.type === 'attributes') {
                     shouldCheck = true;
-                    break;
+                }
+
+                // 特别检测停止按钮是否被移除
+                if (currentState === GenerationState.GENERATING && m.removedNodes.length) {
+                    for (const node of m.removedNodes) {
+                        if (node.nodeType === 1 &&
+                            (node.matches?.('button[aria-label*="Stop"]') ||
+                                node.querySelector?.('button[aria-label*="Stop"]'))) {
+                            stopButtonRemoved = true;
+                        }
+                    }
                 }
             }
 
-            if (shouldCheck) {
+            if (stopButtonRemoved) {
+                // 如果发现停止按钮被移除，立即检查，不防抖
+                console.log('[Gemini 助手] 检测到停止按钮移除，立即检查状态');
+                checkState();
+            } else if (shouldCheck) {
                 debouncedCheck();
+            }
+
+            if (shouldCheck) {
                 hideMyStuff();
                 // 由于 Markdown 修复操作 DOM，需要小心避免死循环
                 // 这里不做去抖动，因为文本替换后会再次触发 Observer

@@ -19,6 +19,40 @@
     let isUserInteracting = false; // 用户交互标志
     let interactionTimer = null;
 
+    // ==================== Page Visibility API 拦截 (防止后台节流) ====================
+
+    // 保存原始值
+    const originalHidden = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden');
+    const originalVisibilityState = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState');
+
+    // 覆盖 document.hidden - 始终返回 false (可见)
+    Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: function () {
+            return false;
+        }
+    });
+
+    // 覆盖 document.visibilityState - 始终返回 'visible'
+    Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: function () {
+            return 'visible';
+        }
+    });
+
+    // 拦截 visibilitychange 事件
+    const originalAddEventListener = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function (type, listener, options) {
+        if (type === 'visibilitychange') {
+            console.log('[Gemini 助手] 已拦截 visibilitychange 事件监听');
+            // 仍然注册，但由于 visibilityState 始终是 visible，事件不会触发有意义的变化
+        }
+        return originalAddEventListener.call(this, type, listener, options);
+    };
+
+    console.log('[Gemini 助手] Page Visibility API 已被覆盖 (标签页将始终被视为可见)');
+
     // ==================== 保存原始方法 ====================
 
     const originalScrollIntoView = Element.prototype.scrollIntoView;

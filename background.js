@@ -4,6 +4,7 @@
  * 功能：
  * 1. 处理桌面通知
  * 2. 管理扩展状态
+ * 3. 通过 webRequest 监听 API 请求完成 (后台可靠检测)
  */
 
 // ==================== 通知配置 ====================
@@ -15,9 +16,74 @@ const NOTIFICATION_CONFIG = {
 
 const notificationUrlMap = new Map();
 
+// ==================== webRequest 网络监听 (后台可靠检测) ====================
+
+// 追踪正在进行的请求
+const ongoingRequests = new Map(); // requestId -> { tabId, startTime }
+
+// 监听请求开始
+chrome.webRequest.onBeforeRequest.addListener(
+    (details) => {
+        // 只追踪 POST 请求 (生成请求通常是 POST)
+        if (details.method === 'POST' && details.tabId > 0) {
+            ongoingRequests.set(details.requestId, {
+                tabId: details.tabId,
+                startTime: Date.now(),
+                url: details.url
+            });
+            console.log('[Gemini 助手] 检测到 API 请求开始:', details.requestId);
+        }
+    },
+    { urls: ['*://alkalimakersuite-pa.clients6.google.com/*', '*://gemini.google.com/*'] },
+    []
+);
+
+// 监听请求完成 - 这是关键！
+chrome.webRequest.onCompleted.addListener(
+    async (details) => {
+        const request = ongoingRequests.get(details.requestId);
+        if (request) {
+            const duration = Date.now() - request.startTime;
+            ongoingRequests.delete(details.requestId);
+
+            // 只有持续超过 1 秒的请求才可能是生成请求
+            if (duration > 1000) {
+                console.log('[Gemini 助手] API 请求完成:', details.requestId, '耗时:', duration, 'ms');
+
+                // 获取标签页 URL 用于通知
+                try {
+                    const tab = await chrome.tabs.get(request.tabId);
+                    if (tab && tab.url && tab.url.includes('gemini.google.com')) {
+                        showNotification('success', '回复已生成', tab.url);
+                    }
+                } catch (e) {
+                    // Tab 可能已关闭
+                    showNotification('success', '回复已生成', null);
+                }
+            }
+        }
+    },
+    { urls: ['*://alkalimakersuite-pa.clients6.google.com/*', '*://gemini.google.com/*'] },
+    []
+);
+
+// 监听请求错误
+chrome.webRequest.onErrorOccurred.addListener(
+    (details) => {
+        const request = ongoingRequests.get(details.requestId);
+        if (request) {
+            ongoingRequests.delete(details.requestId);
+            console.log('[Gemini 助手] API 请求失败:', details.error);
+        }
+    },
+    { urls: ['*://alkalimakersuite-pa.clients6.google.com/*', '*://gemini.google.com/*'] },
+    []
+);
+
 // ==================== 消息处理 ====================
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    // 1. 显示通知
     if (message.action === 'showNotification') {
         const config = NOTIFICATION_CONFIG[message.type] || NOTIFICATION_CONFIG.success;
         const notificationId = `gemini-${Date.now()}`;
@@ -32,10 +98,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             if (message.url) notificationUrlMap.set(id, message.url);
             sendResponse({ success: true, notificationId: id });
         });
-
         return true;
     }
 
+    // 2. 状态查询
     if (message.action === 'getStatus') {
         chrome.storage.local.get(['scrollBlockerEnabled', 'notificationEnabled'], (result) => {
             sendResponse({
@@ -46,6 +112,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 });
+
+// ==================== 辅助函数 ====================
+
+function showNotification(type, message, url) {
+    const config = NOTIFICATION_CONFIG[type] || NOTIFICATION_CONFIG.success;
+    const notificationId = `gemini-${Date.now()}`;
+
+    chrome.notifications.create(notificationId, {
+        type: 'basic',
+        iconUrl: config.iconUrl,
+        title: config.title,
+        message: message,
+        priority: 2
+    }, (id) => {
+        if (url) notificationUrlMap.set(id, url);
+    });
+}
 
 // ==================== 通知点击处理 ====================
 

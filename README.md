@@ -2,7 +2,7 @@
 
 > 为 Google Gemini 提供生成完成通知、滚动优化、侧边栏支持等增强功能的 Chrome 扩展。
 
-![Version](https://img.shields.io/badge/version-1.2.0-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
+![Version](https://img.shields.io/badge/version-1.3.0-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
 
 ## 📋 目录
 
@@ -20,11 +20,12 @@
 
 | 功能 | 描述 |
 |------|------|
-| 🔔 **生成完成通知** | AI 回复生成完毕后发送桌面系统通知，包含前 30 字摘要，支持后台通知 |
+| 🔔 **生成完成通知** | AI 回复生成完毕后发送桌面系统通知，包含前 30 字摘要，**后台标签页也能可靠触发** |
 | 🛑 **阻止自动滚动** | 智能拦截 Gemini 在生成内容时的强制自动滚动，让阅读更连贯 |
 | ⬇️ **一键到底** | 右下角悬浮按钮，智能识别滚动容器，一键平滑滚动至对话底部 |
 | 🖼️ **侧边栏支持** | 支持在 Chrome 侧边栏中打开 Gemini，并完美适配所有增强功能 |
 | 👁️ **隐藏 My Stuff** | 自动隐藏左侧栏底部的 "My Stuff" 区域，提供更纯净的界面 |
+| 👻 **防后台节流** | 覆盖 Page Visibility API，防止浏览器因标签页后台化而节流 |
 | ⚡ **极致性能** | 采用事件驱动的交互检测 (Event Tracking)，零运行时开销，丝滑流畅 |
 | 📝 **Markdown 修复** | 集成 `markdown-it` 引擎，完美修复 bold 语法 (`**text**`) 在流式输出及智能引号下的渲染问题 |
 | ⚙️ **独立配置** | 通过 Popup 面板可单独启用/禁用各个功能模块 |
@@ -71,7 +72,8 @@ graph TD
         Popup -->|打开| SidePanel
         Popup -->|配置同步| Storage[Chrome Storage]
         
-        Background[Service Worker] -->|监听| Notifications[系统通知]
+        Background[Service Worker] -->|webRequest| API["Gemini API 请求"]
+        Background -->|监听完成| Notifications[系统通知]
         Background -->|DNR 规则| Network[网络请求]
         
         subgraph Content Scripts
@@ -83,6 +85,7 @@ graph TD
     subgraph Gemini Page
         Injector -->|DOM 监听| MutationObserver
         ScrollBlocker -->|拦截| ScrollAPI["原生滚动 API"]
+        ScrollBlocker -->|覆盖| VisibilityAPI["Visibility API"]
     end
     
     Storage -->|配置变更| Injector
@@ -106,6 +109,11 @@ graph TD
     -   **旧方案**：每次滚动检查 `new Error().stack` 判断调用源（性能差）。
     -   **新方案**：监听 `mousedown`, `keydown`, `wheel` 等用户事件维护 `isUserInteracting` 标志位。
     -   **效果**：滚动性能提升 100%，完全消除卡顿。
+
+4.  **后台通知可靠性** (v1.3.0 新增):
+    -   **问题**：Chrome 会节流后台标签页的 JavaScript，导致基于 DOM 的检测失效。
+    -   **方案 1**：通过 `chrome.webRequest.onCompleted` 监听 Gemini API 请求完成，完全在 Service Worker 中运行，**不受标签页节流影响**。
+    -   **方案 2**：覆盖 `document.visibilityState` 和 `document.hidden`，欺骗页面始终认为自己可见，减少节流。
 
 ---
 
@@ -134,6 +142,8 @@ Gemini 的 DOM 结构复杂，滚动容器不一定是 `body`。我们采用多�
 | `scripting` | 动态注入脚本 |
 | `notifications` | 发送桌面生成通知 |
 | `storage` | 保存用户配置 |
+| `webRequest` | 监听 Gemini API 请求完成（后台通知） |
+| `tabs` | 获取标签页信息用于通知定位 |
 | `world: "MAIN"` | 用于 Scroll Blocker 拦截原生 API |
 
 ---
