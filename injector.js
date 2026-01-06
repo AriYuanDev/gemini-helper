@@ -473,31 +473,74 @@
 
             let scrolled = false;
 
-            // 1. 尝试 Window 滚动
-            if (document.body.scrollHeight > window.innerHeight) {
-                window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
-                scrolled = true;
+            // 2. 智能识别主聊天滚动容器
+            let targetContainer = null;
+
+            // 策略 A: 找到最后一条消息，向上寻找所属的滚动容器
+            // 这是最准确的方法，因为消息一定在聊天区域内
+            const MESSAGE_SELECTORS = [
+                '[data-message-author-role]',
+                'message-content',
+                '.model-response-text',
+                'user-query'
+            ];
+
+            for (const selector of MESSAGE_SELECTORS) {
+                const messages = document.querySelectorAll(selector);
+                if (messages.length > 0) {
+                    const lastMsg = messages[messages.length - 1];
+                    let parent = lastMsg.parentElement;
+                    while (parent && parent !== document.body) {
+                        const style = window.getComputedStyle(parent);
+                        if ((style.overflowY === 'auto' || style.overflowY === 'scroll') && parent.scrollHeight > parent.clientHeight) {
+                            targetContainer = parent;
+                            break;
+                        }
+                        parent = parent.parentElement;
+                    }
+                }
+                if (targetContainer) break;
             }
 
-            // 2. 遍历页面上所有可能的滚动容器
-            // 这是一个比较暴力的做法，但能确保找到那个隐藏的滚动容器
-            const allElements = document.querySelectorAll('*');
-            for (const el of allElements) {
-                // 快速过滤：必须有溢出内容
-                if (el.scrollHeight > el.clientHeight && el.clientHeight > 0) {
-                    const style = window.getComputedStyle(el);
-                    // 检查是否是滚动容器
-                    if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
-                        // 排除 body (已经在上面处理)
-                        if (el !== document.body && el !== document.documentElement) {
-                            // 只有当实际上可以滚动时（不在底部）才滚动
-                            // 或者强制滚动以防万一
-                            el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-                            scrolled = true;
-                            // console.log('Scrolled element:', el);
+            // 策略 B: 如果策略 A 失败，遍历页面寻找最大的居中滚动容器（排除侧边栏）
+            if (!targetContainer) {
+                const allElements = document.querySelectorAll('*');
+                let maxArea = 0;
+
+                for (const el of allElements) {
+                    if (el.scrollHeight > el.clientHeight && el.clientHeight > 0) {
+                        const style = window.getComputedStyle(el);
+                        if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
+                            const rect = el.getBoundingClientRect();
+
+                            // 排除侧边栏：侧边栏通常较窄且靠左
+                            // 假设：宽度小于 400px 且靠左 (left < 100) 的通常是侧边栏
+                            if (rect.width < 400 && rect.left < 100) {
+                                // console.log('Ignored sidebar:', el);
+                                continue;
+                            }
+
+                            // 找面积最大的滚动容器
+                            const area = rect.width * rect.height;
+                            if (area > maxArea) {
+                                maxArea = area;
+                                targetContainer = el;
+                            }
                         }
                     }
                 }
+            }
+
+            // 执行滚动
+            if (targetContainer) {
+                targetContainer.scrollTo({ top: targetContainer.scrollHeight, behavior: 'smooth' });
+                scrolled = true;
+                console.log('[Gemini 助手] 滚动特定容器:', targetContainer);
+            }
+            else if (document.body.scrollHeight > window.innerHeight) {
+                // 兜底：Window 滚动
+                window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+                scrolled = true;
             }
 
             // 3. 再次触发 End 键模拟

@@ -46,19 +46,34 @@ chrome.webRequest.onCompleted.addListener(
             const duration = Date.now() - request.startTime;
             ongoingRequests.delete(details.requestId);
 
-            // 只有持续超过 1 秒的请求才可能是生成请求
-            if (duration > 1000) {
+            // 只有持续超过 2 秒的请求才可能是生成请求
+            // 且必须在 batchexecute 或 stream 路径下
+            const isGenRequest = details.url.includes('batchexecute') || details.url.includes('StreamGenerate');
+
+            if (isGenRequest && duration > 2000) {
                 console.log('[Gemini 助手] API 请求完成:', details.requestId, '耗时:', duration, 'ms');
 
-                // 获取标签页 URL 用于通知
+                // 获取标签页状态
                 try {
                     const tab = await chrome.tabs.get(request.tabId);
+
+                    // 关键修复：
+                    // 1. 检查是否为 Gemini 页面
+                    // 2. 检查 Tab 是否在后台 (active=false 或 window 不 focused)
                     if (tab && tab.url && tab.url.includes('gemini.google.com')) {
-                        showNotification('success', '回复已生成', tab.url);
+                        const window = await chrome.windows.get(tab.windowId);
+
+                        // 如果 Tab 是当前激活的，且窗口也是激活的，则**不发送**通知
+                        // 用户正在看着页面，不需要通知
+                        if (tab.active && window.focused) {
+                            console.log('[Gemini 助手] 页面在前台，跳过通知');
+                        } else {
+                            showNotification('success', '回复已生成', tab.url);
+                        }
                     }
                 } catch (e) {
                     // Tab 可能已关闭
-                    showNotification('success', '回复已生成', null);
+                    console.log('[Gemini 助手] 获取 Tab 信息失败:', e);
                 }
             }
         }

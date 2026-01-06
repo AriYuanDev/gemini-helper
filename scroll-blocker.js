@@ -98,6 +98,35 @@
         window.addEventListener(event, handleUserInteraction, { capture: true, passive: true });
     });
 
+    // ==================== 导航检测 (SPA 切换允许滚动) ====================
+
+    function temporarilyAllowScroll() {
+        if (!isPageReady) return;
+        debugLog('检测到导航，暂时允许滚动');
+        isPageReady = false;
+        setTimeout(() => {
+            isPageReady = true;
+            debugLog('滚动拦截重新激活');
+        }, 2000); // 给页面 2 秒时间滚动到历史位置
+    }
+
+    // 拦截 History API
+    const originalPushState = history.pushState;
+    const originalReplaceState = history.replaceState;
+
+    history.pushState = function (...args) {
+        temporarilyAllowScroll();
+        return originalPushState.apply(this, args);
+    };
+
+    history.replaceState = function (...args) {
+        temporarilyAllowScroll();
+        return originalReplaceState.apply(this, args);
+    };
+
+    // 监听前进/后退
+    window.addEventListener('popstate', temporarilyAllowScroll);
+
     // ==================== 重写滚动方法 ====================
 
     Element.prototype.scrollIntoView = function (arg) {
