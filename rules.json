@@ -20,6 +20,9 @@
             "resourceTypes": [
                 "sub_frame",
                 "main_frame"
+            ],
+            "initiatorSchemes": [
+                "chrome-extension"
             ]
         }
     }

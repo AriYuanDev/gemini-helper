@@ -26,7 +26,7 @@
 | 🖼️ **侧边栏支持** | 支持在 Chrome 侧边栏中打开 Gemini，并完美适配所有增强功能 |
 | 👁️ **隐藏 My Stuff** | 自动隐藏左侧栏底部的 "My Stuff" 区域，提供更纯净的界面 |
 | ⚡ **极致性能** | 采用事件驱动的交互检测 (Event Tracking)，零运行时开销，丝滑流畅 |
-| 📝 **Markdown 修复** | 修复部分 bold 语法 (`**text**`) 在流式输出时未正确渲染的问题 |
+| 📝 **Markdown 修复** | 集成 `markdown-it` 引擎，完美修复 bold 语法 (`**text**`) 在流式输出及智能引号下的渲染问题 |
 | ⚙️ **独立配置** | 通过 Popup 面板可单独启用/禁用各个功能模块 |
 
 ---
@@ -99,7 +99,8 @@ graph TD
 
 2.  **Side Panel & DNR**:
     -   利用 `chrome.sidePanel` API 实现侧边栏功能。
-    -   使用 `declarativeNetRequest` (DNR) 动态移除 `X-Frame-Options` 和 `Content-Security-Policy` 响应头，从而允许 Gemini 在 iframe 中加载。
+    -   使用 `declarativeNetRequest` (DNR) 动态移除 `X-Frame-Options` 和 `Content-Security-Policy` 响应头。
+    -   **安全增强**：通过 `initiatorSchemes` 限制规则仅对扩展发起的请求生效，防止点击劫持 (Clickjacking)。
 
 3.  **高性能交互检测**:
     -   **旧方案**：每次滚动检查 `new Error().stack` 判断调用源（性能差）。
@@ -140,3 +141,7 @@ Gemini 的 DOM 结构复杂，滚动容器不一定是 `body`。我们采用多�
 ## 许可证
 
 MIT License
+
+## 第三方库
+
+-   [markdown-it](https://github.com/markdown-it/markdown-it) (MIT): 用于稳健的 Markdown 渲染。

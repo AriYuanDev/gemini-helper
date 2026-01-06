@@ -9,8 +9,8 @@
 // ==================== 通知配置 ====================
 
 const NOTIFICATION_CONFIG = {
-    success: { title: 'Gemini 生成完毕 ✨', iconUrl: 'icons/icon128.png' },
-    error: { title: 'Gemini 生成失败 ⚠️', iconUrl: 'icons/icon128.png' }
+    success: { title: 'Gemini 生成完毕 ✨', iconUrl: 'icons/logo128.png' },
+    error: { title: 'Gemini 生成失败 ⚠️', iconUrl: 'icons/logo128.png' }
 };
 
 const notificationUrlMap = new Map();

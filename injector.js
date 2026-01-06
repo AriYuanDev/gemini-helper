@@ -230,67 +230,121 @@
         });
     }
 
-    // ==================== Markdown 渲染修复 ====================
+    // ==================== Markdown 渲染修复 (Markdown-it) ====================
+
+    /**
+     * 根据字符偏移量获取 DOM Range
+     * 用于处理跨越多个文本节点的匹配
+     */
+    function getRangeFromOffsets(container, startOffset, endOffset) {
+        const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null, false);
+        let currentPos = 0;
+        let startNode, startNodePos, endNode, endNodePos;
+        let node;
+
+        while (node = walker.nextNode()) {
+            const nodeLength = node.nodeValue.length;
+            if (!startNode && currentPos + nodeLength >= startOffset) {
+                startNode = node;
+                startNodePos = startOffset - currentPos;
+            }
+            if (!endNode && currentPos + nodeLength >= endOffset) {
+                endNode = node;
+                endNodePos = endOffset - currentPos;
+                break;
+            }
+            currentPos += nodeLength;
+        }
+
+        if (startNode && endNode) {
+            try {
+                const range = document.createRange();
+                range.setStart(startNode, startNodePos);
+                range.setEnd(endNode, endNodePos);
+                return range;
+            } catch (e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    // 初始化 markdown-it 实例
+    // 禁用 html 标签以防 XSS，启用 linkify
+    let md = null;
+
+    function ensureMarkdownIt() {
+        if (!md && window.markdownit) {
+            md = window.markdownit({
+                html: false,
+                linkify: true,
+                breaks: true,
+                typographer: true // 智能引号支持
+            });
+            console.log('[Gemini 助手] Markdown-it 引擎已就绪');
+        }
+        return md;
+    }
 
     function fixMarkdownRendering() {
+        const parser = ensureMarkdownIt();
+        if (!parser) return;
+
         for (const selector of RESPONSE_SELECTORS) {
             const containers = document.querySelectorAll(selector);
             for (const container of containers) {
-                // 使用 TreeWalker 遍历所有文本节点
-                const walker = document.createTreeWalker(
-                    container,
-                    NodeFilter.SHOW_TEXT,
-                    null,
-                    false
-                );
+                // 忽略已经处理过且内容未发生深刻变化的容器
+                const fullText = container.textContent || '';
+                // 只有当存在未被渲染的 ** 时才处理
+                if (!fullText.includes('**')) continue;
 
-                const nodesToReplace = [];
-                let node;
-                while (node = walker.nextNode()) {
-                    // 正则匹配 **bold**
-                    // 注意：这里简单的匹配可能会误伤，但在当前语境下（Gemini回复）一般是安全的
-                    // 我们只匹配成对的 **，且中间有内容
-                    const text = node.nodeValue;
-                    if (text && text.includes('**')) {
-                        // 简单的正则匹配：\*\*(.*?)\*\*
-                        // 使用非贪婪模式
-                        const regex = /\*\*(.*?)\*\*/g;
-                        if (regex.test(text)) {
-                            nodesToReplace.push(node);
-                        }
-                    }
+                // 简单的正则匹配：\*\*([\s\S]+?)\*\*
+                // 用于定位需要被替换的片段，然后交给 markdown-it 渲染
+                const regex = /\*\*([\s\S]+?)\*\*/g;
+                const matches = [];
+                let match;
+
+                while ((match = regex.exec(fullText)) !== null) {
+                    matches.push({
+                        start: match.index,
+                        end: regex.lastIndex,
+                        text: match[0] // 包括 **
+                    });
                 }
 
-                // 执行替换
-                for (const node of nodesToReplace) {
-                    const fragment = document.createDocumentFragment();
-                    const text = node.nodeValue;
-                    let lastIndex = 0;
+                if (matches.length > 0) {
+                    // 从后往前处理
+                    for (let i = matches.length - 1; i >= 0; i--) {
+                        const m = matches[i];
 
-                    // 重置正则
-                    const regex = /\*\*(.*?)\*\*/g;
-                    let match;
+                        // 获取范围
+                        const range = getRangeFromOffsets(container, m.start, m.end);
 
-                    while ((match = regex.exec(text)) !== null) {
-                        // 添加匹配前的纯文本
-                        if (match.index > lastIndex) {
-                            fragment.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+                        if (range) {
+                            try {
+                                // 使用 markdown-it 渲染这段文本
+                                const renderedHtml = parser.renderInline(m.text);
+
+                                // 创建一个临时容器来转换 HTML 字符串为 DOM 节点
+                                const tempDiv = document.createElement('div');
+                                tempDiv.innerHTML = renderedHtml;
+
+                                // 提取转换后的节点
+                                const fragment = document.createDocumentFragment();
+                                while (tempDiv.firstChild) {
+                                    fragment.appendChild(tempDiv.firstChild);
+                                }
+
+                                // 替换原文
+                                range.deleteContents();
+                                range.insertNode(fragment);
+
+                                // console.log('[Gemini 助手] Markdown-it 修复:', m.text);
+                            } catch (e) {
+                                // console.error('[Gemini 助手] Markdown-it 渲染失败:', e);
+                            }
                         }
-
-                        // 添加加粗元素
-                        const strong = document.createElement('strong');
-                        strong.textContent = match[1];
-                        fragment.appendChild(strong);
-
-                        lastIndex = regex.lastIndex;
                     }
-
-                    // 添加剩余文本
-                    if (lastIndex < text.length) {
-                        fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
-                    }
-
-                    node.parentNode.replaceChild(fragment, node);
                 }
             }
         }
@@ -487,4 +541,3 @@
 
     console.log('[Gemini 助手] Content Script 已加载');
 })();
-

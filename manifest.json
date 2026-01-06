@@ -36,6 +36,7 @@
         "https://gemini.google.com/*"
       ],
       "js": [
+        "lib/markdown-it.min.js",
         "injector.js"
       ],
       "all_frames": true
