@@ -10,7 +10,7 @@
     // ==================== 配置 ====================
 
     const ACTIVATION_DELAY = 2000;  // 页面加载后延迟启用（毫秒）
-    const DEBUG = false;            // 调试模式
+    const DEBUG = true;            // 调试模式
 
     // ==================== 状态管理 ====================
 
@@ -60,6 +60,12 @@
     const originalWindowScrollTo = window.scrollTo;
     const originalWindowScroll = window.scroll;
     const originalElementScroll = Element.prototype.scroll;
+    const originalWindowScrollBy = window.scrollBy;
+    const originalElementScrollBy = Element.prototype.scrollBy;
+    const originalFocus = HTMLElement.prototype.focus;
+
+    // 获取 scrollTop 的原始描述符 (getter/setter)
+    const originalScrollTopDescriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
 
     // ==================== 辅助函数 ====================
 
@@ -74,7 +80,57 @@
     }
 
     // 优化：使用事件监听代替 stack trace 检查
-    function handleUserInteraction() {
+    function handleUserInteraction(event) {
+        // 如果是键盘事件且是回车键，强制取消交互状态
+        // 这是为了处理：用户快速输入后立即回车，上一个按键的 timer 可能还在运行
+        if (event && (event.type === 'keydown' || event.type === 'keyup') && event.key === 'Enter') {
+            if (isUserInteracting) {
+                isUserInteracting = false;
+                if (interactionTimer) clearTimeout(interactionTimer);
+                debugLog('检测到回车键，强制清除用户交互状态');
+            }
+            return;
+        }
+
+        // 如果是点击事件，且点击的是发送按钮，不视作“用户意图滚动”
+        if (event && (event.type === 'click' || event.type === 'mousedown')) {
+            const tempTarget = event.target;
+            // 简单的向上查找 button 或类似 role="button" 的元素
+            let el = tempTarget;
+            let isSendBtn = false;
+
+            for (let i = 0; i < 5 && el; i++) { // 限制查找深度
+                if (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button') {
+                    const label = (el.getAttribute('aria-label') || '').toLowerCase();
+                    const cls = (String(el.className) || '').toLowerCase(); // className 可能是 SVGAnimatedString
+                    const title = (el.getAttribute('title') || '').toLowerCase();
+
+                    if (label.includes('send') || label.includes('发送') ||
+                        label.includes('submit') || label.includes('提交') ||
+                        title.includes('send') || title.includes('发送') ||
+                        cls.includes('send-button') || cls.includes('submit-button')) {
+                        isSendBtn = true;
+                        break;
+                    }
+                }
+                el = el.parentElement;
+            }
+
+            if (isSendBtn) {
+                if (isUserInteracting) {
+                    isUserInteracting = false;
+                    if (interactionTimer) clearTimeout(interactionTimer);
+                    debugLog('检测到点击发送按钮，强制清除用户交互状态');
+                }
+                return;
+            }
+        }
+
+        // 仅在状态改变时记录，避免刷屏
+        if (!isUserInteracting && DEBUG) {
+            debugLog('检测到用户交互:', event ? event.type : 'unknown');
+        }
+
         isUserInteracting = true;
         if (interactionTimer) clearTimeout(interactionTimer);
         // 100ms 内的滚动被认为是用户触发的
@@ -131,42 +187,92 @@
 
     Element.prototype.scrollIntoView = function (arg) {
         if (shouldBlockScroll() && !isUserTriggered()) {
-            debugLog('已拦截 scrollIntoView');
+            debugLog('已拦截 scrollIntoView', arg);
             return;
         }
+        debugLog('允许 scrollIntoView (用户交互=' + isUserTriggered() + ')', arg);
         return originalScrollIntoView.call(this, arg);
     };
 
     Element.prototype.scrollTo = function (...args) {
         if (shouldBlockScroll() && !isUserTriggered()) {
-            debugLog('已拦截 Element.scrollTo');
+            debugLog('已拦截 Element.scrollTo', args);
             return;
         }
+        debugLog('允许 Element.scrollTo (用户交互=' + isUserTriggered() + ')', args);
         return originalElementScrollTo.apply(this, args);
     };
 
     Element.prototype.scroll = function (...args) {
         if (shouldBlockScroll() && !isUserTriggered()) {
-            debugLog('已拦截 Element.scroll');
+            debugLog('已拦截 Element.scroll', args);
             return;
         }
+        debugLog('允许 Element.scroll (用户交互=' + isUserTriggered() + ')', args);
         return originalElementScroll.apply(this, args);
     };
 
     window.scrollTo = function (...args) {
         if (shouldBlockScroll() && !isUserTriggered()) {
-            debugLog('已拦截 window.scrollTo');
+            debugLog('已拦截 window.scrollTo', args);
             return;
         }
+        debugLog('允许 window.scrollTo (用户交互=' + isUserTriggered() + ')', args);
         return originalWindowScrollTo.apply(window, args);
     };
 
     window.scroll = function (...args) {
         if (shouldBlockScroll() && !isUserTriggered()) {
-            debugLog('已拦截 window.scroll');
+            debugLog('已拦截 window.scroll', args);
             return;
         }
+        debugLog('允许 window.scroll (用户交互=' + isUserTriggered() + ')', args);
         return originalWindowScroll.apply(window, args);
+    };
+
+    window.scrollBy = function (...args) {
+        if (shouldBlockScroll() && !isUserTriggered()) {
+            debugLog('已拦截 window.scrollBy', args);
+            return;
+        }
+        debugLog('允许 window.scrollBy (用户交互=' + isUserTriggered() + ')', args);
+        return originalWindowScrollBy.apply(window, args);
+    };
+
+    Element.prototype.scrollBy = function (...args) {
+        if (shouldBlockScroll() && !isUserTriggered()) {
+            debugLog('已拦截 Element.scrollBy', args);
+            return;
+        }
+        debugLog('允许 Element.scrollBy (用户交互=' + isUserTriggered() + ')', args);
+        return originalElementScrollBy.apply(this, args);
+    };
+
+    // 拦截 scrollTop 赋值
+    if (originalScrollTopDescriptor && originalScrollTopDescriptor.set) {
+        Object.defineProperty(Element.prototype, 'scrollTop', {
+            get: originalScrollTopDescriptor.get,
+            set: function (value) {
+                if (shouldBlockScroll() && !isUserTriggered()) {
+                    debugLog('已拦截 scrollTop 赋值', value);
+                    return;
+                }
+                // debugLog('允许 scrollTop 赋值 (用户交互=' + isUserTriggered() + ')', value);
+                originalScrollTopDescriptor.set.call(this, value);
+            },
+            configurable: true
+        });
+    }
+
+    // 拦截 focus 导致的滚动
+    HTMLElement.prototype.focus = function (options) {
+        if (shouldBlockScroll() && !isUserTriggered()) {
+            // 强制添加 preventScroll: true
+            const newOptions = typeof options === 'object' ? { ...options, preventScroll: true } : { preventScroll: true };
+            debugLog('已拦截 focus 滚动 (强制 preventScroll: true)', this);
+            return originalFocus.call(this, newOptions);
+        }
+        return originalFocus.call(this, options);
     };
 
     // ==================== 初始化 ====================

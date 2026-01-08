@@ -418,19 +418,10 @@
 
     // ==================== 滚动到底部按钮 ====================
 
-    function addScrollToBottomButton() {
-        const BUTTON_ID = 'gemini-scroll-bottom-btn';
-        if (document.getElementById(BUTTON_ID)) return;
+    // ==================== 滚动到底部按钮 ====================
 
-        const btn = document.createElement('div');
-        btn.id = BUTTON_ID;
-        btn.innerHTML = `
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
-                <path d="M11 4H13V16L18.5 10.5L19.92 11.92L12 19.84L4.08 11.92L5.5 10.5L11 16V4Z" />
-            </svg>
-        `;
-
-        btn.style.cssText = `
+    const SCROLL_BTN_CSS = `
+        #gemini-scroll-bottom-btn {
             position: fixed;
             bottom: 20px;
             right: 20px;
@@ -447,89 +438,108 @@
             z-index: 9999;
             transition: all 0.2s;
             opacity: 0.8;
+        }
+        #gemini-scroll-bottom-btn:hover {
+            background-color: #e3e3e3;
+            opacity: 1;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+        }
+        #gemini-scroll-bottom-btn:active {
+            transform: scale(0.9);
+        }
+        @media (max-width: 900px) {
+            #gemini-scroll-bottom-btn {
+                bottom: 150px !important;
+            }
+        }
+    `;
+
+    function findScrollTarget() {
+        // 策略 A: 找到最后一条消息，向上寻找所属的滚动容器
+        const MESSAGE_SELECTORS = [
+            '[data-message-author-role]',
+            'message-content',
+            '.model-response-text',
+            'user-query'
+        ];
+
+        let targetContainer = null;
+
+        for (const selector of MESSAGE_SELECTORS) {
+            const messages = document.querySelectorAll(selector);
+            if (messages.length > 0) {
+                const lastMsg = messages[messages.length - 1];
+                let parent = lastMsg.parentElement;
+                while (parent && parent !== document.body) {
+                    const style = window.getComputedStyle(parent);
+                    if ((style.overflowY === 'auto' || style.overflowY === 'scroll') && parent.scrollHeight > parent.clientHeight) {
+                        targetContainer = parent;
+                        break;
+                    }
+                    parent = parent.parentElement;
+                }
+            }
+            if (targetContainer) break;
+        }
+
+        // 策略 B: 如果策略 A 失败，遍历页面寻找最大的居中滚动容器（排除侧边栏）
+        if (!targetContainer) {
+            const allElements = document.querySelectorAll('*');
+            let maxArea = 0;
+
+            for (const el of allElements) {
+                if (el.scrollHeight > el.clientHeight && el.clientHeight > 0) {
+                    const style = window.getComputedStyle(el);
+                    if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
+                        const rect = el.getBoundingClientRect();
+
+                        // 排除侧边栏：侧边栏通常较窄且靠左
+                        if (rect.width < 400 && rect.left < 100) {
+                            continue;
+                        }
+
+                        // 找面积最大的滚动容器
+                        const area = rect.width * rect.height;
+                        if (area > maxArea) {
+                            maxArea = area;
+                            targetContainer = el;
+                        }
+                    }
+                }
+            }
+        }
+
+        return targetContainer;
+    }
+
+    function addScrollToBottomButton() {
+        const BUTTON_ID = 'gemini-scroll-bottom-btn';
+        if (document.getElementById(BUTTON_ID)) return;
+
+        // 注入 CSS 样式
+        const STYLE_ID = 'gemini-scroll-btn-style';
+        if (!document.getElementById(STYLE_ID)) {
+            const style = document.createElement('style');
+            style.id = STYLE_ID;
+            style.textContent = SCROLL_BTN_CSS;
+            document.head.appendChild(style);
+        }
+
+        const btn = document.createElement('div');
+        btn.id = BUTTON_ID;
+        btn.innerHTML = `
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+                <path d="M11 4H13V16L18.5 10.5L19.92 11.92L12 19.84L4.08 11.92L5.5 10.5L11 16V4Z" />
+            </svg>
         `;
-
-        btn.onmouseenter = () => {
-            btn.style.backgroundColor = '#e3e3e3';
-            btn.style.opacity = '1';
-            btn.style.transform = 'translateY(-2px)';
-            btn.style.boxShadow = '0 6px 8px rgba(0, 0, 0, 0.15)';
-        };
-
-        btn.onmouseleave = () => {
-            btn.style.backgroundColor = '#f1f3f4';
-            btn.style.opacity = '0.8';
-            btn.style.transform = 'translateY(0)';
-            btn.style.boxShadow = '0 4px 6px rgba(0, 0, 0, 0.1)';
-        };
 
         btn.onclick = (e) => {
             e.stopPropagation();
             console.log('[Gemini 助手] 滚动按钮被点击');
 
-            // 视觉反馈
-            btn.style.transform = 'scale(0.9)';
-            setTimeout(() => btn.style.transform = 'scale(1)', 100);
-
             let scrolled = false;
-
-            // 2. 智能识别主聊天滚动容器
-            let targetContainer = null;
-
-            // 策略 A: 找到最后一条消息，向上寻找所属的滚动容器
-            // 这是最准确的方法，因为消息一定在聊天区域内
-            const MESSAGE_SELECTORS = [
-                '[data-message-author-role]',
-                'message-content',
-                '.model-response-text',
-                'user-query'
-            ];
-
-            for (const selector of MESSAGE_SELECTORS) {
-                const messages = document.querySelectorAll(selector);
-                if (messages.length > 0) {
-                    const lastMsg = messages[messages.length - 1];
-                    let parent = lastMsg.parentElement;
-                    while (parent && parent !== document.body) {
-                        const style = window.getComputedStyle(parent);
-                        if ((style.overflowY === 'auto' || style.overflowY === 'scroll') && parent.scrollHeight > parent.clientHeight) {
-                            targetContainer = parent;
-                            break;
-                        }
-                        parent = parent.parentElement;
-                    }
-                }
-                if (targetContainer) break;
-            }
-
-            // 策略 B: 如果策略 A 失败，遍历页面寻找最大的居中滚动容器（排除侧边栏）
-            if (!targetContainer) {
-                const allElements = document.querySelectorAll('*');
-                let maxArea = 0;
-
-                for (const el of allElements) {
-                    if (el.scrollHeight > el.clientHeight && el.clientHeight > 0) {
-                        const style = window.getComputedStyle(el);
-                        if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
-                            const rect = el.getBoundingClientRect();
-
-                            // 排除侧边栏：侧边栏通常较窄且靠左
-                            // 假设：宽度小于 400px 且靠左 (left < 100) 的通常是侧边栏
-                            if (rect.width < 400 && rect.left < 100) {
-                                // console.log('Ignored sidebar:', el);
-                                continue;
-                            }
-
-                            // 找面积最大的滚动容器
-                            const area = rect.width * rect.height;
-                            if (area > maxArea) {
-                                maxArea = area;
-                                targetContainer = el;
-                            }
-                        }
-                    }
-                }
-            }
+            const targetContainer = findScrollTarget();
 
             // 执行滚动
             if (targetContainer) {
