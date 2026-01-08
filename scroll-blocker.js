@@ -9,286 +9,215 @@
 
     // ==================== 配置 ====================
 
-    const ACTIVATION_DELAY = 2000;  // 页面加载后延迟启用（毫秒）
-    const DEBUG = true;            // 调试模式
+    const CONFIG = {
+        ACTIVATION_DELAY: 2000,
+        DEBUG: true
+    };
 
     // ==================== 状态管理 ====================
 
-    window.__GEMINI_SCROLL_BLOCKED__ = true;  // 默认启用滚动拦截
-    let isPageReady = false;
-    let isUserInteracting = false; // 用户交互标志
-    let interactionTimer = null;
+    const State = {
+        blocked: true,
+        pageReady: false,
+        userInteracting: false,
+        interactionTimer: null,
 
-    // ==================== Page Visibility API 拦截 (防止后台节流) ====================
-
-    // 保存原始值
-    const originalHidden = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden');
-    const originalVisibilityState = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState');
-
-    // 覆盖 document.hidden - 始终返回 false (可见)
-    Object.defineProperty(document, 'hidden', {
-        configurable: true,
-        get: function () {
-            return false;
-        }
-    });
-
-    // 覆盖 document.visibilityState - 始终返回 'visible'
-    Object.defineProperty(document, 'visibilityState', {
-        configurable: true,
-        get: function () {
-            return 'visible';
-        }
-    });
-
-    // 拦截 visibilitychange 事件
-    const originalAddEventListener = EventTarget.prototype.addEventListener;
-    EventTarget.prototype.addEventListener = function (type, listener, options) {
-        if (type === 'visibilitychange') {
-            console.log('[Gemini 助手] 已拦截 visibilitychange 事件监听');
-            // 仍然注册，但由于 visibilityState 始终是 visible，事件不会触发有意义的变化
-        }
-        return originalAddEventListener.call(this, type, listener, options);
+        // 允许临时滚动的定时器
+        tempScrollTimer: null
     };
 
-    console.log('[Gemini 助手] Page Visibility API 已被覆盖 (标签页将始终被视为可见)');
-
-    // ==================== 保存原始方法 ====================
-
-    const originalScrollIntoView = Element.prototype.scrollIntoView;
-    const originalElementScrollTo = Element.prototype.scrollTo;
-    const originalWindowScrollTo = window.scrollTo;
-    const originalWindowScroll = window.scroll;
-    const originalElementScroll = Element.prototype.scroll;
-    const originalWindowScrollBy = window.scrollBy;
-    const originalElementScrollBy = Element.prototype.scrollBy;
-    const originalFocus = HTMLElement.prototype.focus;
-
-    // 获取 scrollTop 的原始描述符 (getter/setter)
-    const originalScrollTopDescriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
-
-    // ==================== 辅助函数 ====================
-
     function debugLog(...args) {
-        if (DEBUG) console.log('[Gemini 助手]', ...args);
+        if (CONFIG.DEBUG) console.log('[Gemini 助手]', ...args);
     }
 
-    function shouldBlockScroll() {
-        if (!isPageReady) return false;
-        if (!window.__GEMINI_SCROLL_BLOCKED__) return false;
-        return true;
-    }
+    // ==================== Page Visibility API 拦截 ====================
 
-    // 优化：使用事件监听代替 stack trace 检查
-    function handleUserInteraction(event) {
-        // 如果是键盘事件且是回车键，强制取消交互状态
-        // 这是为了处理：用户快速输入后立即回车，上一个按键的 timer 可能还在运行
-        if (event && (event.type === 'keydown' || event.type === 'keyup') && event.key === 'Enter') {
-            if (isUserInteracting) {
-                isUserInteracting = false;
-                if (interactionTimer) clearTimeout(interactionTimer);
-                debugLog('检测到回车键，强制清除用户交互状态');
+    function overrideVisibilityAPI() {
+        // 始终声称页面可见，防止后台甚至前台非激活时的资源节流
+        Object.defineProperty(document, 'hidden', {
+            configurable: true,
+            get: () => false
+        });
+
+        Object.defineProperty(document, 'visibilityState', {
+            configurable: true,
+            get: () => 'visible'
+        });
+
+        const originalAddEventListener = EventTarget.prototype.addEventListener;
+        EventTarget.prototype.addEventListener = function (type, listener, options) {
+            if (type === 'visibilitychange') {
+                debugLog('已拦截 visibilitychange 事件监听');
             }
+            return originalAddEventListener.call(this, type, listener, options);
+        };
+
+        console.log('[Gemini 助手] Page Visibility API 已覆盖');
+    }
+
+    // ==================== 用户交互检测 ====================
+
+    function handleUserInteraction(event) {
+        // 1. 回车键强制结束交互状态
+        if (event?.type === 'keydown' && event.key === 'Enter') {
+            State.userInteracting = false;
+            if (State.interactionTimer) clearTimeout(State.interactionTimer);
+            // debugLog('Enter键 -> 强制清除交互状态');
             return;
         }
 
-        // 如果是点击事件，且点击的是发送按钮，不视作“用户意图滚动”
-        if (event && (event.type === 'click' || event.type === 'mousedown')) {
-            const tempTarget = event.target;
-            // 简单的向上查找 button 或类似 role="button" 的元素
-            let el = tempTarget;
-            let isSendBtn = false;
+        // 2. 点击发送按钮 - 不视为导致滚动的“交互”
+        if (event?.type === 'click' || event?.type === 'mousedown') {
+            const btn = event.target.closest('button, [role="button"]');
+            if (btn) {
+                const label = (btn.getAttribute('aria-label') || '').toLowerCase();
+                const title = (btn.getAttribute('title') || '').toLowerCase();
+                const cls = String(btn.className).toLowerCase();
 
-            for (let i = 0; i < 5 && el; i++) { // 限制查找深度
-                if (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button') {
-                    const label = (el.getAttribute('aria-label') || '').toLowerCase();
-                    const cls = (String(el.className) || '').toLowerCase(); // className 可能是 SVGAnimatedString
-                    const title = (el.getAttribute('title') || '').toLowerCase();
-
-                    if (label.includes('send') || label.includes('发送') ||
-                        label.includes('submit') || label.includes('提交') ||
-                        title.includes('send') || title.includes('发送') ||
-                        cls.includes('send-button') || cls.includes('submit-button')) {
-                        isSendBtn = true;
-                        break;
-                    }
+                if (['send', 'submit', '发送', '提交'].some(kw => label.includes(kw) || title.includes(kw) || cls.includes(kw))) {
+                    State.userInteracting = false;
+                    if (State.interactionTimer) clearTimeout(State.interactionTimer);
+                    debugLog('点击发送按钮 -> 忽略交互');
+                    return;
                 }
-                el = el.parentElement;
-            }
-
-            if (isSendBtn) {
-                if (isUserInteracting) {
-                    isUserInteracting = false;
-                    if (interactionTimer) clearTimeout(interactionTimer);
-                    debugLog('检测到点击发送按钮，强制清除用户交互状态');
-                }
-                return;
             }
         }
 
-        // 仅在状态改变时记录，避免刷屏
-        if (!isUserInteracting && DEBUG) {
-            debugLog('检测到用户交互:', event ? event.type : 'unknown');
-        }
+        // 3. 通用交互记录
+        State.userInteracting = true;
+        if (State.interactionTimer) clearTimeout(State.interactionTimer);
 
-        isUserInteracting = true;
-        if (interactionTimer) clearTimeout(interactionTimer);
-        // 100ms 内的滚动被认为是用户触发的
-        interactionTimer = setTimeout(() => {
-            isUserInteracting = false;
+        // 100ms 后自动清除交互状态，认为后续滚动是自动的
+        State.interactionTimer = setTimeout(() => {
+            State.userInteracting = false;
         }, 100);
     }
 
-    function isUserTriggered() {
-        // 优先检查事件标志 (极快)
-        if (isUserInteracting) return true;
-
-        // 降级策略：仅在非常具体的情况下才可能需要 stack trace，但这里为了性能完全移除
-        // 如果发现误判，可以考虑加回 stack trace 作为备选，但目前通常没必要
-        return false;
+    function initInteractionListeners() {
+        const events = ['mousedown', 'mouseup', 'keydown', 'keyup', 'touchstart', 'touchend', 'wheel', 'click'];
+        events.forEach(evt => window.addEventListener(evt, handleUserInteraction, { capture: true, passive: true }));
     }
 
-    // 监听用户交互事件
-    const interactionEvents = ['mousedown', 'mouseup', 'keydown', 'keyup', 'touchstart', 'touchend', 'wheel', 'click'];
-    interactionEvents.forEach(event => {
-        window.addEventListener(event, handleUserInteraction, { capture: true, passive: true });
-    });
+    // ==================== 滚动拦截逻辑 ====================
 
-    // ==================== 导航检测 (SPA 切换允许滚动) ====================
-
-    function temporarilyAllowScroll() {
-        if (!isPageReady) return;
-        debugLog('检测到导航，暂时允许滚动');
-        isPageReady = false;
-        setTimeout(() => {
-            isPageReady = true;
-            debugLog('滚动拦截重新激活');
-        }, 2000); // 给页面 2 秒时间滚动到历史位置
+    function shouldBlock() {
+        return State.pageReady && State.blocked && !State.userInteracting;
     }
 
-    // 拦截 History API
-    const originalPushState = history.pushState;
-    const originalReplaceState = history.replaceState;
+    function createOverride(originalMethod, name, isElementMethod = false) {
+        return function (...args) {
+            if (shouldBlock()) {
+                debugLog(`已拦截 ${name}`, args);
+                return;
+            }
+            // debugLog(`允许 ${name}`, args);
+            return originalMethod.apply(this, args);
+        };
+    }
 
-    history.pushState = function (...args) {
-        temporarilyAllowScroll();
-        return originalPushState.apply(this, args);
-    };
+    function overrideScrollMethods() {
+        // Window methods
+        const winMethods = ['scrollTo', 'scroll', 'scrollBy'];
+        winMethods.forEach(method => {
+            const original = window[method];
+            window[method] = createOverride(original, `window.${method}`);
+        });
 
-    history.replaceState = function (...args) {
-        temporarilyAllowScroll();
-        return originalReplaceState.apply(this, args);
-    };
+        // Element methods
+        const elMethods = ['scrollTo', 'scroll', 'scrollBy', 'scrollIntoView'];
+        elMethods.forEach(method => {
+            const original = Element.prototype[method];
+            Element.prototype[method] = createOverride(original, `Element.${method}`, true);
+        });
 
-    // 监听前进/后退
-    window.addEventListener('popstate', temporarilyAllowScroll);
-
-    // ==================== 重写滚动方法 ====================
-
-    Element.prototype.scrollIntoView = function (arg) {
-        if (shouldBlockScroll() && !isUserTriggered()) {
-            debugLog('已拦截 scrollIntoView', arg);
-            return;
+        // scrollTop Property
+        const originalDescriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
+        if (originalDescriptor?.set) {
+            Object.defineProperty(Element.prototype, 'scrollTop', {
+                get: originalDescriptor.get,
+                set: function (value) {
+                    if (shouldBlock()) {
+                        debugLog(`已拦截 scrollTop 赋值`, value);
+                        return;
+                    }
+                    originalDescriptor.set.call(this, value);
+                },
+                configurable: true
+            });
         }
-        debugLog('允许 scrollIntoView (用户交互=' + isUserTriggered() + ')', arg);
-        return originalScrollIntoView.call(this, arg);
-    };
 
-    Element.prototype.scrollTo = function (...args) {
-        if (shouldBlockScroll() && !isUserTriggered()) {
-            debugLog('已拦截 Element.scrollTo', args);
-            return;
-        }
-        debugLog('允许 Element.scrollTo (用户交互=' + isUserTriggered() + ')', args);
-        return originalElementScrollTo.apply(this, args);
-    };
+        // focus() method (implies scroll)
+        const originalFocus = HTMLElement.prototype.focus;
+        HTMLElement.prototype.focus = function (options) {
+            if (shouldBlock()) {
+                const newOpts = typeof options === 'object'
+                    ? { ...options, preventScroll: true }
+                    : { preventScroll: true };
+                debugLog('已拦截 focus 滚动', this);
+                return originalFocus.call(this, newOpts);
+            }
+            return originalFocus.call(this, options);
+        };
+    }
 
-    Element.prototype.scroll = function (...args) {
-        if (shouldBlockScroll() && !isUserTriggered()) {
-            debugLog('已拦截 Element.scroll', args);
-            return;
-        }
-        debugLog('允许 Element.scroll (用户交互=' + isUserTriggered() + ')', args);
-        return originalElementScroll.apply(this, args);
-    };
+    // ==================== SPA 导航处理 ====================
 
-    window.scrollTo = function (...args) {
-        if (shouldBlockScroll() && !isUserTriggered()) {
-            debugLog('已拦截 window.scrollTo', args);
-            return;
-        }
-        debugLog('允许 window.scrollTo (用户交互=' + isUserTriggered() + ')', args);
-        return originalWindowScrollTo.apply(window, args);
-    };
+    function onHistoryChange() {
+        if (!State.pageReady) return;
+        debugLog('检测到导航，暂停拦截');
+        State.pageReady = false;
 
-    window.scroll = function (...args) {
-        if (shouldBlockScroll() && !isUserTriggered()) {
-            debugLog('已拦截 window.scroll', args);
-            return;
-        }
-        debugLog('允许 window.scroll (用户交互=' + isUserTriggered() + ')', args);
-        return originalWindowScroll.apply(window, args);
-    };
+        if (State.tempScrollTimer) clearTimeout(State.tempScrollTimer);
+        State.tempScrollTimer = setTimeout(() => {
+            State.pageReady = true;
+            debugLog('滚动拦截恢复');
+        }, 2000);
+    }
 
-    window.scrollBy = function (...args) {
-        if (shouldBlockScroll() && !isUserTriggered()) {
-            debugLog('已拦截 window.scrollBy', args);
-            return;
-        }
-        debugLog('允许 window.scrollBy (用户交互=' + isUserTriggered() + ')', args);
-        return originalWindowScrollBy.apply(window, args);
-    };
+    function overrideHistoryAPI() {
+        const pushState = history.pushState;
+        const replaceState = history.replaceState;
 
-    Element.prototype.scrollBy = function (...args) {
-        if (shouldBlockScroll() && !isUserTriggered()) {
-            debugLog('已拦截 Element.scrollBy', args);
-            return;
-        }
-        debugLog('允许 Element.scrollBy (用户交互=' + isUserTriggered() + ')', args);
-        return originalElementScrollBy.apply(this, args);
-    };
+        history.pushState = function (...args) {
+            onHistoryChange();
+            return pushState.apply(this, args);
+        };
 
-    // 拦截 scrollTop 赋值
-    if (originalScrollTopDescriptor && originalScrollTopDescriptor.set) {
-        Object.defineProperty(Element.prototype, 'scrollTop', {
-            get: originalScrollTopDescriptor.get,
-            set: function (value) {
-                if (shouldBlockScroll() && !isUserTriggered()) {
-                    debugLog('已拦截 scrollTop 赋值', value);
-                    return;
-                }
-                // debugLog('允许 scrollTop 赋值 (用户交互=' + isUserTriggered() + ')', value);
-                originalScrollTopDescriptor.set.call(this, value);
-            },
-            configurable: true
+        history.replaceState = function (...args) {
+            onHistoryChange();
+            return replaceState.apply(this, args);
+        };
+
+        window.addEventListener('popstate', onHistoryChange);
+    }
+
+    // ==================== 通信与初始化 ====================
+
+    function initMessaging() {
+        window.addEventListener('message', (event) => {
+            if (event.source !== window) return;
+            if (event.data?.type === 'GEMINI_SCROLL_TOGGLE') {
+                State.blocked = event.data.enabled;
+                debugLog('滚动拦截状态更新:', State.blocked);
+            }
         });
     }
 
-    // 拦截 focus 导致的滚动
-    HTMLElement.prototype.focus = function (options) {
-        if (shouldBlockScroll() && !isUserTriggered()) {
-            // 强制添加 preventScroll: true
-            const newOptions = typeof options === 'object' ? { ...options, preventScroll: true } : { preventScroll: true };
-            debugLog('已拦截 focus 滚动 (强制 preventScroll: true)', this);
-            return originalFocus.call(this, newOptions);
-        }
-        return originalFocus.call(this, options);
-    };
+    function init() {
+        overrideVisibilityAPI();
+        initInteractionListeners();
+        overrideScrollMethods();
+        overrideHistoryAPI();
+        initMessaging();
 
-    // ==================== 初始化 ====================
+        setTimeout(() => {
+            State.pageReady = true;
+            debugLog('滚动拦截系统启动完毕');
+        }, CONFIG.ACTIVATION_DELAY);
 
-    setTimeout(() => {
-        isPageReady = true;
-        debugLog('滚动拦截已激活');
-    }, ACTIVATION_DELAY);
+        console.log('[Gemini 助手] 滚动拦截脚本已加载 (Refactored)');
+    }
 
-    window.addEventListener('message', (event) => {
-        if (event.source !== window) return;
-        if (event.data && event.data.type === 'GEMINI_SCROLL_TOGGLE') {
-            window.__GEMINI_SCROLL_BLOCKED__ = event.data.enabled;
-            debugLog('滚动拦截:', event.data.enabled ? '启用' : '禁用');
-        }
-    });
+    init();
 
-    console.log('[Gemini 助手] 滚动拦截脚本已加载 (Optimized)');
 })();
