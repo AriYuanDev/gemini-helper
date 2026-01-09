@@ -188,11 +188,3 @@ if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
     chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
         .catch((error) => console.error('[Gemini 助手] setPanelBehavior error:', error));
 }
-
-// 后备方案：兼容旧版本或某些情况
-chrome.action.onClicked.addListener((tab) => {
-    if (chrome.sidePanel && chrome.sidePanel.open) {
-        chrome.sidePanel.open({ windowId: tab.windowId })
-            .catch((error) => console.error('[Gemini 助手] sidePanel.open error:', error));
-    }
-});
