@@ -202,7 +202,12 @@
                         candidates.add(m.target.parentElement);
                     } else if (m.type === 'childList') {
                         m.addedNodes.forEach(node => {
-                            if (node.nodeType === 1) candidates.add(node);
+                            if (node.nodeType === 1) {
+                                candidates.add(node);
+                            } else if (node.nodeType === 3 && node.parentElement) {
+                                // 关键修复：同时捕获新增的 TextNode，这在流式输出中非常常见
+                                candidates.add(node.parentElement);
+                            }
                         });
                     }
                 }
@@ -223,60 +228,100 @@
         }
 
         _processContainer(container, parser) {
-            if (!container || !container.textContent) return;
+            if (!container) return;
+            // 排除已处理过的节点 (避免无限递归)
+            if (this.processedNodes.has(container)) return;
 
-            // 快速检查是否包含 **
-            if (container.textContent.indexOf('**') === -1) return;
+            // 策略 4.0：基于 Range 的精准替换 (Surgical Range Replacement)
+            // 之前的 innerHTML 重写会破坏事件绑定（导致"更多 bug"），
+            // 现在的方案是：只针对 `**` 文本所在的 Range 进行操作，绝不触碰其他 DOM。
 
-            // 这里简化逻辑：我们只查找作为直接文本子节点或简单嵌套文本的 ** pattern
-            // 完整遍历 DOM 树寻找文本节点
+            // 1. 收集所有文本节点，构建"逻辑文本"
             const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null, false);
+            const textNodes = [];
             let node;
-            const regex = /\*\*([\s\S]+?)\*\*/g;
+            let fullText = '';
+            const nodeIndices = []; // 记录每个节点在 fullText 中的起始位置
 
             while (node = walker.nextNode()) {
-                // 如果父级已经是我们修复过的，跳过
-                if (this.processedNodes.has(node.parentElement)) continue;
+                // 忽略脚本、样式等不可见内容内的文本 (虽然 TreeWalker 默认只看 body 内，但以防万一)
+                if (['SCRIPT', 'STYLE'].includes(node.parentElement.tagName)) continue;
 
-                const text = node.nodeValue;
-                if (!text.includes('**')) continue;
+                textNodes.push(node);
+                nodeIndices.push(fullText.length);
+                fullText += node.nodeValue;
+            }
 
-                // 简单的单节点替换策略
-                // 复杂跨节点由于 Gemini 的流式输出通常是一个个 chunk，很少刚好把 ** 分开
-                // 如果遇到分开的情况，当前的简单 patch 可能无法处理，但覆盖了 90% 情况
+            // 没有任何文本，跳过
+            if (!fullText.includes('**')) return;
 
-                let lastIndex = 0;
-                let match;
-                const fragment = document.createDocumentFragment();
-                let hasMatch = false;
+            // 2. 查找匹配
+            const regex = /\*\*([\s\S]+?)\*\*/g;
+            let matches = [];
+            let match;
+            while ((match = regex.exec(fullText)) !== null) {
+                matches.push({
+                    start: match.index,
+                    end: match.index + match[0].length,
+                    content: match[1] // **content** 中的 content
+                });
+            }
 
-                while ((match = regex.exec(text)) !== null) {
-                    hasMatch = true;
-                    // 添加 ** 之前的文本
-                    if (match.index > lastIndex) {
-                        fragment.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+            if (matches.length === 0) return;
+
+            // 3. 倒序应用补丁 (避免修改 DOM 后导致后续索引失效)
+            for (let i = matches.length - 1; i >= 0; i--) {
+                const { start, end, content } = matches[i];
+
+                // 将逻辑索引映射回 (Node, Offset)
+                const startPos = this._mapIndexToNode(start, textNodes, nodeIndices);
+                const endPos = this._mapIndexToNode(end, textNodes, nodeIndices);
+
+                if (startPos && endPos) {
+                    try {
+                        const range = document.createRange();
+                        range.setStart(startPos.node, startPos.offset);
+                        range.setEnd(endPos.node, endPos.offset);
+
+                        // 渲染 Markdown
+                        const renderedHtml = parser.renderInline(content);
+                        const span = document.createElement('span');
+                        span.className = 'gemini-helper-markdown-fix'; // 标记一下
+                        span.innerHTML = renderedHtml;
+
+                        // 替换内容
+                        range.deleteContents();
+                        range.insertNode(span);
+
+                        // 标记这一块已被处理，避免 MutationObserver 重复触发
+                        this.processedNodes.add(span);
+                        // 同时标记 container，虽然不太精准，但能减少一些扫描
+                        this.processedNodes.add(container);
+                    } catch (e) {
+                        console.error('Gemini Helper: Range patch failed', e);
                     }
-
-                    // 渲染 **BOLD** 内容
-                    const renderedHtml = parser.renderInline(match[1]);
-                    const span = document.createElement('span'); // 使用 span 包裹
-                    span.innerHTML = renderedHtml;
-                    this.processedNodes.add(span); // 标记
-
-                    // 提取子节点放入 fragment
-                    while (span.firstChild) fragment.appendChild(span.firstChild);
-
-                    lastIndex = regex.lastIndex;
-                }
-
-                if (hasMatch) {
-                    if (lastIndex < text.length) {
-                        fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
-                    }
-                    node.parentNode.replaceChild(fragment, node);
                 }
             }
         }
+
+        _mapIndexToNode(index, textNodes, nodeIndices) {
+            // 二分查找或简单的线性查找（节点数通常不多，线性够快）
+            for (let i = 0; i < nodeIndices.length; i++) {
+                const nodeStart = nodeIndices[i];
+                const node = textNodes[i];
+                const nodeEnd = nodeStart + node.nodeValue.length;
+
+                if (index >= nodeStart && index <= nodeEnd) { // 注意 <= nodeEnd 允许在末尾
+                    // 特例处理：如果正好在两个节点边界，优先归入前一个还是后一个？
+                    // Range 也就是 (node, offset).
+                    // index - nodeStart 就是 offset
+                    return { node: node, offset: index - nodeStart };
+                }
+            }
+            return null;
+        }
+
+
     }
 
     // ==================== 模块：UI 增强 ====================
