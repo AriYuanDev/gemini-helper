@@ -24,11 +24,12 @@
 | 🛑 **阻止自动滚动** | 智能拦截 Gemini 在生成内容时的强制自动滚动，让阅读更连贯 |
 | ⬇️ **一键到底** | 右下角悬浮按钮，智能识别滚动容器，一键平滑滚动至对话底部 |
 | 🖼️ **侧边栏支持** | 支持在 Chrome 侧边栏中打开 Gemini，并完美适配所有增强功能 |
+| 🔄 **侧边栏刷新** | 侧边栏右上角提供悬浮刷新按钮，解决侧边栏无法使用浏览器刷新键的问题 |
 | 👁️ **隐藏 My Stuff** | 自动隐藏左侧栏底部的 "My Stuff" 区域，提供更纯净的界面 |
 | 👻 **防后台节流** | 覆盖 Page Visibility API，防止浏览器因标签页后台化而节流 |
 | ⚡ **极致性能** | 采用事件驱动的交互检测 (Event Tracking)，零运行时开销，丝滑流畅 |
 | 📝 **Markdown 修复** | 集成 `markdown-it` 引擎，完美修复 bold 语法 (`**text**`) 在流式输出及智能引号下的渲染问题 |
-| ⚙️ **独立配置** | 通过 Popup 面板可单独启用/禁用各个功能模块 |
+| ⚙️ **独立配置** | 通过选项面板 (Options) 可单独启用/禁用各个功能模块 |
 
 ---
 
@@ -49,6 +50,7 @@
 
 ### 2. 侧边栏模式 (默认)
 - **点击插件图标**：直接在浏览器右侧打开 Gemini 侧边栏。
+- **悬浮刷新**：侧边栏右上角内置悬浮刷新按钮，点击即可重新加载 Gemini 页面。
 - 侧边栏完美支持所有增强功能（防滚动、通知等）。
 
 ### 3. 配置面板
@@ -65,12 +67,12 @@
 
 ```mermaid
 graph TD
-    User[用户操作] --> Popup[Popup 面板]
+    User[用户操作] --> Options[选项面板]
     User --> SidePanel["侧边栏 (Iframe)"]
     
     subgraph Chrome Extension
-        Popup -->|打开| SidePanel
-        Popup -->|配置同步| Storage[Chrome Storage]
+        Options -->|打开| SidePanel
+        Options -->|配置同步| Storage[Chrome Storage]
         
         Background[Service Worker] -->|webRequest| API["Gemini API 请求"]
         Background -->|监听完成| Notifications[系统通知]
