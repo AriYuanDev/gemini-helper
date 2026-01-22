@@ -1,8 +1,8 @@
 # Gemini 助手 Chrome Extension
 
-> 为 Google Gemini 提供生成完成通知、滚动优化、侧边栏支持等增强功能的 Chrome 扩展。
+> 为 Google Gemini 提供生成完成通知、滚动优化、侧边栏支持、**对话时间轴导航**等增强功能的 Chrome 扩展。
 
-![Version](https://img.shields.io/badge/version-1.4.0-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
+![Version](https://img.shields.io/badge/version-1.5.0-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
 
 ## 📋 目录
 
@@ -20,6 +20,8 @@
 
 | 功能 | 描述 |
 |------|------|
+| 📅 **对话时间轴** | 页面右侧浮动时间轴面板，显示所有对话条目，点击即可跳转定位 |
+| 🌓 **暗色模式适配** | 自动检测系统主题，时间轴面板完美适配亮/暗两种模式 |
 | 🔔 **生成完成通知** | AI 回复生成完毕后发送桌面系统通知，**后台标签页也能可靠触发** |
 | 🛑 **阻止自动滚动** | 智能拦截 Gemini 在生成内容时的强制自动滚动，让阅读更连贯 |
 | 🔒 **快速开关** | 右下角浮动按钮，一键切换滚动拦截状态 (🔒开启/🔓关闭) |
@@ -49,12 +51,22 @@
 ### 1. 基础功能
 插件安装后即自动生效。打开 [gemini.google.com](https://gemini.google.com) 即可体验。
 
-### 2. 侧边栏模式 (默认)
+### 2. 对话时间轴 (v1.5.0 新增)
+- 页面右侧自动显示**浮动时间轴面板**，列出所有用户提问和 AI 回复
+- **点击条目**即可平滑滚动到对应位置，并高亮显示
+- 图标说明：
+  - 🟢 **U** (绿色徽章) = 用户提问
+  - 🔵 **✦** (蓝色徽章) = AI 回复
+- 点击面板标题可收起/展开
+- **暗色模式**：自动适配系统主题
+
+### 3. 侧边栏模式 (默认)
 - **点击插件图标**：直接在浏览器右侧打开 Gemini 侧边栏。
 - **悬浮刷新**：侧边栏右上角内置悬浮刷新按钮，点击即可重新加载 Gemini 页面。
 - 侧边栏完美支持所有增强功能（防滚动、通知等）。
+- **注意**：侧边栏模式下，页面内时间轴自动隐藏（因宽度有限），由父级侧边栏的原生列表替代。
 
-### 3. 配置面板
+### 4. 配置面板
 右键点击插件图标 -> 选择 **"选项 (Options)"**：
 - **阻止自动滚动**：开启/关闭滚动拦截
 - **生成完成通知**：开启/关闭桌面通知
@@ -87,6 +99,7 @@ graph TD
     
     subgraph Gemini Page
         Injector -->|DOM 监听| MutationObserver
+        Injector -->|Timeline| TimelineUI["时间轴面板"]
         ScrollBlocker -->|拦截| ScrollAPI["原生滚动 API"]
         ScrollBlocker -->|覆盖| VisibilityAPI["Visibility API"]
     end
@@ -120,6 +133,12 @@ graph TD
     -   **误报过滤**：智能识别前台状态，仅在 Tab 不活跃或窗口未聚焦时发送通知；过滤 2s 以下的短请求和非生成 API。
     -   **方案 2**：覆盖 `document.visibilityState` 和 `document.hidden`，欺骗页面始终认为自己可见，减少节流。
 
+5.  **对话时间轴** (v1.5.0 新增):
+    -   **双重扫描策略**：先通过 Model Response 关联查找 User Query（Pass 1），再扫描孤立的 User Query（Pass 2）。
+    -   **DOM 顺序排序**：使用 `compareDocumentPosition` 确保时间轴顺序与页面视觉顺序一致。
+    -   **暗色模式**：通过 `prefers-color-scheme` 媒体查询自动适配系统主题。
+    -   **窄屏适配**：在侧边栏等窄屏环境下自动隐藏，避免 UI 拥挤。
+
 ---
 
 ## 核心实现
@@ -135,6 +154,16 @@ Gemini 的 DOM 结构复杂，滚动容器不一定是 `body`。我们采用**�
 -   **IDLE -> GENERATING**: 检测到停止按钮出现。
 -   **GENERATING -> IDLE**: 停止按钮消失 + 内容不再变化 -> 触发 **成功通知**。
 -   **ERROR**: 检测到 "Network error" 等关键词 -> 触发 **错误通知**。
+
+### 3. 时间轴扫描器 (TimelineScanner)
+-   **触发时机**：`MutationObserver` 检测到 childList 变化时触发（debounce 1s）
+-   **扫描流程**：
+    1.  查找所有 `.model-response-text` 和 `message-content` 元素
+    2.  过滤嵌套容器（只保留顶层）
+    3.  对每个 Model Response，向上回溯查找关联的 `USER-QUERY` 标签
+    4.  补扫孤立的 User Query（如正在等待回复的最新提问）
+    5.  按 DOM 位置排序，确保正确时间线
+    6.  Diff 对比，仅在内容变化时更新 UI
 
 ---
 
@@ -155,6 +184,16 @@ Gemini 的 DOM 结构复杂，滚动容器不一定是 `body`。我们采用**�
 
 ## 更新日志
 
+### v1.5.0 (2026-01-22)
+- ✨ **新增**：对话时间轴导航面板，点击即跳转
+- ✨ **新增**：暗色模式自动适配
+- 🎨 **优化**：时间轴图标升级为渐变色徽章 (U/✦)
+- 🎨 **优化**：时间轴 UI 细节打磨（渐变背景、hover 效果）
+- ⚡ **优化**：时间轴扫描器性能优化，提取 `_findUserNeighbor` 方法
+- 🐛 **修复**：用户提问/AI 回复顺序错乱问题（DOM 排序）
+- 🐛 **修复**：最后一条用户提问丢失问题（双重扫描策略）
+- 🧹 **优化**：代码重构，TimelineScanner 可读性提升
+
 ### v1.4.0 (2026-01-21)
 - ✨ **新增**：右下角快速开关按钮 (🔒/🔓)，一键切换滚动拦截
 - 🐛 **修复**：滚动拦截偶发失效问题（移除误判的交互检测逻辑）
@@ -174,3 +213,4 @@ MIT License
 ## 第三方库
 
 -   [markdown-it](https://github.com/markdown-it/markdown-it) (MIT): 用于稳健的 Markdown 渲染。
+
