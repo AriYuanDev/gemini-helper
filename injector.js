@@ -56,7 +56,28 @@
                     box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
                 }
                 #gemini-scroll-bottom-btn:active { transform: scale(0.9); }
-                @media (max-width: 900px) { #gemini-scroll-bottom-btn { bottom: 150px !important; } }
+                @media (max-width: 900px) { 
+                    #gemini-scroll-bottom-btn { bottom: 150px !important; }
+                    #gemini-scroll-toggle-btn { bottom: 208px !important; }
+                }
+            `,
+            SCROLL_TOGGLE_BTN: `
+                #gemini-scroll-toggle-btn {
+                    position: fixed; bottom: 78px; right: 20px; width: 48px; height: 48px;
+                    background-color: #1a73e8; color: white; border-radius: 50%;
+                    display: flex; align-items: center; justify-content: center;
+                    cursor: pointer; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+                    z-index: 9999; transition: all 0.2s; opacity: 0.9;
+                    font-size: 20px;
+                }
+                #gemini-scroll-toggle-btn:hover {
+                    opacity: 1; transform: translateY(-2px);
+                    box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+                }
+                #gemini-scroll-toggle-btn:active { transform: scale(0.9); }
+                #gemini-scroll-toggle-btn.disabled {
+                    background-color: #dadce0; color: #5f6368;
+                }
             `,
             TOGGLE_BTN: `
                 .gemini-helper-toggle-btn {
@@ -330,13 +351,15 @@
         constructor() {
             this.config = {
                 myStuffHide: true,
-                scrollBtn: true
+                scrollBtn: true,
+                scrollBlockerEnabled: true
             };
             this.check = Utils.debounce(this._checkUI.bind(this), 500);
         }
 
         init() {
             if (this.config.scrollBtn) this._injectScrollButton();
+            this._injectScrollToggleButton();
             Utils.injectStyle('gemini-helper-toggle-style', CONFIG.CSS.TOGGLE_BTN);
 
             // 定时检查 My Stuff，因为它是动态加载的
@@ -347,6 +370,11 @@
             Object.assign(this.config, newConfig);
             if (!this.config.myStuffHide) this._restoreMyStuff();
             else this._hideMyStuff();
+
+            // Update scroll toggle button state
+            if (newConfig.scrollBlockerEnabled !== undefined) {
+                this._updateScrollToggleButton(newConfig.scrollBlockerEnabled);
+            }
         }
 
         _checkUI() {
@@ -420,6 +448,57 @@
             };
 
             document.body.appendChild(btn);
+        }
+
+        // --- Scroll Toggle Button Logic ---
+
+        _injectScrollToggleButton() {
+            if (document.getElementById('gemini-scroll-toggle-btn')) return;
+            Utils.injectStyle('gemini-scroll-toggle-style', CONFIG.CSS.SCROLL_TOGGLE_BTN);
+
+            const btn = document.createElement('div');
+            btn.id = 'gemini-scroll-toggle-btn';
+            btn.title = '切换滚动拦截';
+            // Lock icon for enabled (blocking scroll), Unlock for disabled
+            btn.innerHTML = '🔒';
+
+            btn.onclick = (e) => {
+                e.stopPropagation();
+                this.config.scrollBlockerEnabled = !this.config.scrollBlockerEnabled;
+                this._updateScrollToggleButton(this.config.scrollBlockerEnabled);
+
+                // Notify scroll-blocker.js
+                window.postMessage({
+                    type: 'GEMINI_SCROLL_TOGGLE',
+                    enabled: this.config.scrollBlockerEnabled
+                }, '*');
+
+                // Save to storage
+                chrome.storage.local.set({ scrollBlockerEnabled: this.config.scrollBlockerEnabled });
+            };
+
+            document.body.appendChild(btn);
+
+            // Sync initial state from storage
+            chrome.storage.local.get(['scrollBlockerEnabled'], (result) => {
+                this.config.scrollBlockerEnabled = result.scrollBlockerEnabled !== false;
+                this._updateScrollToggleButton(this.config.scrollBlockerEnabled);
+            });
+        }
+
+        _updateScrollToggleButton(enabled) {
+            const btn = document.getElementById('gemini-scroll-toggle-btn');
+            if (!btn) return;
+
+            if (enabled) {
+                btn.innerHTML = '🔒';
+                btn.title = '滚动拦截：开启（点击关闭）';
+                btn.classList.remove('disabled');
+            } else {
+                btn.innerHTML = '🔓';
+                btn.title = '滚动拦截：关闭（点击开启）';
+                btn.classList.add('disabled');
+            }
         }
     }
 

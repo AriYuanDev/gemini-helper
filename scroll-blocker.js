@@ -11,7 +11,7 @@
 
     const CONFIG = {
         ACTIVATION_DELAY: 2000,
-        DEBUG: true
+        DEBUG: false  // Set to true for debugging
     };
 
     // ==================== 状态管理 ====================
@@ -19,11 +19,7 @@
     const State = {
         blocked: true,
         pageReady: false,
-        userInteracting: false,
-        interactionTimer: null,
-
-        // 允许临时滚动的定时器
-        tempScrollTimer: null
+        tempScrollTimer: null  // Timer for SPA navigation delay
     };
 
     function debugLog(...args) {
@@ -55,62 +51,28 @@
         console.log('[Gemini 助手] Page Visibility API 已覆盖');
     }
 
-    // ==================== 用户交互检测 ====================
-
-    function handleUserInteraction(event) {
-        // 1. 回车键强制结束交互状态
-        if (event?.type === 'keydown' && event.key === 'Enter') {
-            State.userInteracting = false;
-            if (State.interactionTimer) clearTimeout(State.interactionTimer);
-            // debugLog('Enter键 -> 强制清除交互状态');
-            return;
-        }
-
-        // 2. 点击发送按钮 - 不视为导致滚动的“交互”
-        if (event?.type === 'click' || event?.type === 'mousedown') {
-            const btn = event.target.closest('button, [role="button"]');
-            if (btn) {
-                const label = (btn.getAttribute('aria-label') || '').toLowerCase();
-                const title = (btn.getAttribute('title') || '').toLowerCase();
-                const cls = String(btn.className).toLowerCase();
-
-                if (['send', 'submit', '发送', '提交'].some(kw => label.includes(kw) || title.includes(kw) || cls.includes(kw))) {
-                    State.userInteracting = false;
-                    if (State.interactionTimer) clearTimeout(State.interactionTimer);
-                    debugLog('点击发送按钮 -> 忽略交互');
-                    return;
-                }
-            }
-        }
-
-        // 3. 通用交互记录
-        State.userInteracting = true;
-        if (State.interactionTimer) clearTimeout(State.interactionTimer);
-
-        // 100ms 后自动清除交互状态，认为后续滚动是自动的
-        State.interactionTimer = setTimeout(() => {
-            State.userInteracting = false;
-        }, 100);
-    }
+    // Note: User interaction detection has been removed.
+    // User's manual scrolling (wheel, keyboard) doesn't call scrollIntoView/scrollTo APIs,
+    // so blocking programmatic scrolling doesn't affect user's ability to scroll manually.
 
     function initInteractionListeners() {
-        const events = ['mousedown', 'mouseup', 'keydown', 'keyup', 'touchstart', 'touchend', 'wheel', 'click'];
-        events.forEach(evt => window.addEventListener(evt, handleUserInteraction, { capture: true, passive: true }));
+        // No longer needed - we always block programmatic scrolling
     }
 
     // ==================== 滚动拦截逻辑 ====================
 
     function shouldBlock() {
-        return State.pageReady && State.blocked && !State.userInteracting;
+        // Always block programmatic scrolling when enabled and page is ready
+        // User's manual scrolling (wheel, keyboard) doesn't use these APIs, so it's not affected
+        return State.pageReady && State.blocked;
     }
 
     function createOverride(originalMethod, name, isElementMethod = false) {
         return function (...args) {
             if (shouldBlock()) {
-                debugLog(`已拦截 ${name}`, args);
+                debugLog(`已拦截 ${name}`);
                 return;
             }
-            // debugLog(`允许 ${name}`, args);
             return originalMethod.apply(this, args);
         };
     }
@@ -146,6 +108,22 @@
             });
         }
 
+        // scrollLeft Property (for horizontal scrolling)
+        const scrollLeftDescriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft');
+        if (scrollLeftDescriptor?.set) {
+            Object.defineProperty(Element.prototype, 'scrollLeft', {
+                get: scrollLeftDescriptor.get,
+                set: function (value) {
+                    if (shouldBlock()) {
+                        debugLog(`已拦截 scrollLeft 赋值`, value);
+                        return;
+                    }
+                    scrollLeftDescriptor.set.call(this, value);
+                },
+                configurable: true
+            });
+        }
+
         // focus() method (implies scroll)
         const originalFocus = HTMLElement.prototype.focus;
         HTMLElement.prototype.focus = function (options) {
@@ -158,6 +136,19 @@
             }
             return originalFocus.call(this, options);
         };
+
+        // Disable CSS scroll-behavior for chat container when blocking
+        const disableSmoothScroll = () => {
+            if (!shouldBlock()) return;
+            const chatHistory = document.querySelector('#chat-history, .chat-history-scroll-container');
+            if (chatHistory && chatHistory.style.scrollBehavior !== 'auto') {
+                chatHistory.style.scrollBehavior = 'auto';
+                debugLog('已禁用 CSS scroll-behavior');
+            }
+        };
+
+        // Run periodically to catch dynamically added elements
+        setInterval(disableSmoothScroll, 1000);
     }
 
     // ==================== SPA 导航处理 ====================
@@ -215,7 +206,13 @@
             debugLog('滚动拦截系统启动完毕');
         }, CONFIG.ACTIVATION_DELAY);
 
-        console.log('[Gemini 助手] 滚动拦截脚本已加载 (Refactored)');
+        console.log('[Gemini 助手] 滚动拦截脚本已加载 v1.4.0');
+
+        // Expose state for debugging (only when DEBUG is enabled)
+        if (CONFIG.DEBUG) {
+            window.__geminiScrollState = State;
+            window.__geminiScrollConfig = CONFIG;
+        }
     }
 
     init();
