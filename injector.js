@@ -681,9 +681,9 @@
         }
 
         init() {
-            // Hide Timeline Sidebar in Side Panel (Narrow Screen)
-            // The Side Panel parent (sidepanel.html) already has its own timeline list.
-            if (window.innerWidth < 600) return;
+            // Hide Timeline Sidebar in Side Panel (Narrow Screen or Iframe)
+            // We only want the floating timeline on the top-level main page.
+            if (window.innerWidth < 600 || window.self !== window.top) return;
 
             if (document.getElementById('gemini-timeline-sidebar')) return;
 
