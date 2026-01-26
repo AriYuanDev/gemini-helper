@@ -1,0 +1,288 @@
+/**
+ * Gemini 助手 - 注入样式 (Centralized)
+ */
+
+/* ==================== 底部固定按钮 (Bottom Fixed Buttons) ==================== */
+
+/* 一键到底按钮 */
+#gemini-scroll-bottom-btn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 48px;
+    height: 48px;
+    background-color: #f1f3f4;
+    color: #444746;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    z-index: 9999;
+    transition: all 0.2s;
+    opacity: 0.8;
+}
+
+#gemini-scroll-bottom-btn:hover {
+    background-color: #e3e3e3;
+    opacity: 1;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+}
+
+#gemini-scroll-bottom-btn:active {
+    transform: scale(0.9);
+}
+
+/* 滚动拦截开关按钮 */
+#gemini-scroll-toggle-btn {
+    position: fixed;
+    bottom: 78px;
+    right: 20px;
+    width: 48px;
+    height: 48px;
+    background-color: #1a73e8;
+    color: white;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    z-index: 9999;
+    transition: all 0.2s;
+    opacity: 0.9;
+    font-size: 20px;
+}
+
+#gemini-scroll-toggle-btn:hover {
+    opacity: 1;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+}
+
+#gemini-scroll-toggle-btn:active {
+    transform: scale(0.9);
+}
+
+#gemini-scroll-toggle-btn.disabled {
+    background-color: #dadce0;
+    color: #5f6368;
+}
+
+/* ==================== 时间轴面板 (Timeline Sidebar) ==================== */
+
+#gemini-timeline-sidebar {
+    position: fixed;
+    top: 100px;
+    right: 20px;
+    width: 260px;
+    max-height: calc(100vh - 140px);
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(12px);
+    border: 1px solid #e0e0e0;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    z-index: 9998;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.3s ease, opacity 0.3s ease;
+    font-family: "Google Sans", "Segoe UI", sans-serif;
+}
+
+#gemini-timeline-sidebar.collapsed {
+    transform: translateX(110%);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.timeline-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid #eee;
+    font-weight: 600;
+    color: #1a73e8;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 15px;
+}
+
+.timeline-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 0;
+}
+
+/* Custom Scrollbar */
+.timeline-content::-webkit-scrollbar {
+    width: 5px;
+}
+
+.timeline-content::-webkit-scrollbar-thumb {
+    background: #c4c4c4;
+    border-radius: 3px;
+}
+
+.timeline-content::-webkit-scrollbar-thumb:hover {
+    background: #999;
+}
+
+.timeline-entry {
+    padding: 10px 18px;
+    cursor: pointer;
+    font-size: 13px;
+    color: #3c4043;
+    transition: all 0.2s ease;
+    border-left: 3px solid transparent;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    line-height: 1.5;
+}
+
+.timeline-entry:hover {
+    background: linear-gradient(90deg, #f0f7ff 0%, transparent 100%);
+}
+
+.timeline-entry.active {
+    background: linear-gradient(90deg, #e8f0fe 0%, #f8fbff 100%);
+    color: #1a73e8;
+    border-left-color: #1a73e8;
+}
+
+.timeline-entry .role-icon {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.timeline-entry .role-icon.user-icon {
+    background: linear-gradient(135deg, #34a853 0%, #0f9d58 100%);
+    color: white;
+}
+
+.timeline-entry .role-icon.model-icon {
+    background: linear-gradient(135deg, #4285f4 0%, #1a73e8 100%);
+    color: white;
+}
+
+.timeline-entry .text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+/* Floating Toggle Button */
+#gemini-timeline-toggle {
+    position: fixed;
+    right: 20px;
+    top: 100px;
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, #4285f4 0%, #1a73e8 100%);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(26, 115, 232, 0.3);
+    z-index: 9997;
+    transition: all 0.2s ease;
+    font-size: 16px;
+}
+
+#gemini-timeline-toggle:hover {
+    transform: scale(1.1);
+    box-shadow: 0 6px 16px rgba(26, 115, 232, 0.4);
+}
+
+/* ==================== 常用组件 (Common Components) ==================== */
+
+.gemini-helper-toggle-btn {
+    cursor: pointer;
+    margin: 6px 12px;
+    padding: 8px 0;
+    font-size: 13px;
+    color: #444746;
+    background: transparent;
+    border-radius: 100px;
+    text-align: center;
+    user-select: none;
+    transition: background 0.2s;
+    font-family: "Google Sans", sans-serif;
+}
+
+.gemini-helper-toggle-btn:hover {
+    background: rgba(0, 0, 0, 0.06);
+}
+
+/* ==================== 响应式适配 (Responsive) ==================== */
+
+@media (max-width: 900px) {
+    #gemini-scroll-bottom-btn {
+        bottom: 150px !important;
+    }
+
+    #gemini-scroll-toggle-btn {
+        bottom: 208px !important;
+    }
+}
+
+/* ==================== 暗黑模式 (Dark Mode Support) ==================== */
+
+@media (prefers-color-scheme: dark) {
+    #gemini-timeline-sidebar {
+        background: rgba(32, 33, 36, 0.96);
+        border-color: #3c4043;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    .timeline-header {
+        border-color: #3c4043;
+        color: #8ab4f8;
+    }
+
+    .timeline-entry {
+        color: #e8eaed;
+    }
+
+    .timeline-entry:hover {
+        background: linear-gradient(90deg, #2d2e31 0%, transparent 100%);
+    }
+
+    .timeline-entry.active {
+        background: linear-gradient(90deg, #1e2d4d 0%, #202124 100%);
+        color: #8ab4f8;
+        border-left-color: #8ab4f8;
+    }
+
+    #gemini-scroll-bottom-btn {
+        background-color: #3c4043;
+        color: #e8eaed;
+    }
+
+    #gemini-scroll-bottom-btn:hover {
+        background-color: #4f5256;
+    }
+
+    .gemini-helper-toggle-btn {
+        color: #e8eaed;
+    }
+
+    .gemini-helper-toggle-btn:hover {
+        background: rgba(255, 255, 255, 0.1);
+    }
+}

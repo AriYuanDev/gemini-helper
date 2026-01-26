@@ -7,6 +7,8 @@
  * 3. 通过 webRequest 监听 API 请求完成 (后台可靠检测)
  */
 
+importScripts('constants.js');
+
 // ==================== 通知配置 ====================
 
 const NOTIFICATION_CONFIG = {
@@ -99,7 +101,7 @@ chrome.webRequest.onErrorOccurred.addListener(
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // 1. 显示通知
-    if (message.action === 'showNotification') {
+    if (message.action === G_ACTIONS.SHOW_NOTIFY) {
         const config = NOTIFICATION_CONFIG[message.type] || NOTIFICATION_CONFIG.success;
         const notificationId = `gemini-${Date.now()}`;
 
@@ -117,11 +119,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     // 2. 状态查询
-    if (message.action === 'getStatus') {
-        chrome.storage.local.get(['scrollBlockerEnabled', 'notificationEnabled'], (result) => {
+    if (message.action === G_ACTIONS.GET_STATUS) {
+        chrome.storage.local.get([G_SETTINGS.SCROLL_ENABLED, G_SETTINGS.NOTIFY_ENABLED], (result) => {
             sendResponse({
-                scrollBlockerEnabled: result.scrollBlockerEnabled !== false,
-                notificationEnabled: result.notificationEnabled !== false
+                [G_SETTINGS.SCROLL_ENABLED]: result[G_SETTINGS.SCROLL_ENABLED] !== false,
+                [G_SETTINGS.NOTIFY_ENABLED]: result[G_SETTINGS.NOTIFY_ENABLED] !== false
             });
         });
         return true;
@@ -172,9 +174,9 @@ chrome.notifications.onClosed.addListener((notificationId) => {
 
 chrome.runtime.onInstalled.addListener(() => {
     chrome.storage.local.set({
-        scrollBlockerEnabled: true,
-        notificationEnabled: true,
-        myStuffHideEnabled: true
+        [G_SETTINGS.SCROLL_ENABLED]: true,
+        [G_SETTINGS.NOTIFY_ENABLED]: true,
+        [G_SETTINGS.MY_STUFF_HIDE]: true
     });
     console.log('[Gemini 助手] 扩展已安装，默认设置已初始化');
 });

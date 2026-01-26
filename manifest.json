@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Gemini 助手",
-  "version": "1.4.0",
+  "version": "1.6.0",
   "description": "Gemini 增强工具：生成完成通知 + 滚动阻止 + 快速开关 + 侧边栏支持 + 一键到底",
   "author": "Gemini Helper",
   "permissions": [
@@ -38,8 +38,12 @@
         "https://gemini.google.com/*"
       ],
       "js": [
+        "constants.js",
         "lib/markdown-it.min.js",
         "injector.js"
+      ],
+      "css": [
+        "injector.css"
       ],
       "all_frames": true
     },
@@ -48,6 +52,7 @@
         "https://gemini.google.com/*"
       ],
       "js": [
+        "constants.js",
         "scroll-blocker.js"
       ],
       "run_at": "document_start",

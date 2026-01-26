@@ -11,11 +11,17 @@
 
     // 加载状态
     function loadState() {
-        chrome.storage.local.get(['scrollBlockerEnabled', 'notificationEnabled', 'myStuffHideEnabled'], (result) => {
-            if (scrollToggle) scrollToggle.checked = result.scrollBlockerEnabled !== false;
-            if (notificationToggle) notificationToggle.checked = result.notificationEnabled !== false;
-            if (myStuffToggle) myStuffToggle.checked = result.myStuffHideEnabled !== false;
+        chrome.storage.local.get([G_SETTINGS.SCROLL_ENABLED, G_SETTINGS.NOTIFY_ENABLED, G_SETTINGS.MY_STUFF_HIDE], (result) => {
+            if (scrollToggle) scrollToggle.checked = result[G_SETTINGS.SCROLL_ENABLED] !== false;
+            if (notificationToggle) notificationToggle.checked = result[G_SETTINGS.NOTIFY_ENABLED] !== false;
+            if (myStuffToggle) myStuffToggle.checked = result[G_SETTINGS.MY_STUFF_HIDE] !== false;
         });
+
+        // 动态设置版本号
+        const versionEl = document.getElementById('version-display');
+        if (versionEl) {
+            versionEl.textContent = `Version ${chrome.runtime.getManifest().version}`;
+        }
     }
 
     // 发送消息到所有 Gemini 标签页
@@ -30,20 +36,20 @@
 
     // 保存滚动拦截状态
     async function saveScrollState(enabled) {
-        await chrome.storage.local.set({ scrollBlockerEnabled: enabled });
-        await sendToGeminiTabs({ action: 'toggleScroll', enabled });
+        await chrome.storage.local.set({ [G_SETTINGS.SCROLL_ENABLED]: enabled });
+        await sendToGeminiTabs({ action: G_ACTIONS.TOGGLE_SCROLL, enabled });
     }
 
     // 保存通知状态
     async function saveNotificationState(enabled) {
-        await chrome.storage.local.set({ notificationEnabled: enabled });
-        await sendToGeminiTabs({ action: 'toggleNotification', enabled });
+        await chrome.storage.local.set({ [G_SETTINGS.NOTIFY_ENABLED]: enabled });
+        await sendToGeminiTabs({ action: G_ACTIONS.TOGGLE_NOTIFY, enabled });
     }
 
     // 保存 My Stuff 隐藏状态
     async function saveMyStuffState(enabled) {
-        await chrome.storage.local.set({ myStuffHideEnabled: enabled });
-        await sendToGeminiTabs({ action: 'toggleMyStuffHide', enabled });
+        await chrome.storage.local.set({ [G_SETTINGS.MY_STUFF_HIDE]: enabled });
+        await sendToGeminiTabs({ action: G_ACTIONS.TOGGLE_MY_STUFF, enabled });
     }
 
     // 事件监听

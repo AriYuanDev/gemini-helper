@@ -7,6 +7,7 @@
  * 3. 发送通知到 Service Worker
  * 4. 隐藏 My Stuff 侧边栏
  * 5. 修复 Markdown 渲染问题
+ * 6. 动态管理并锁定浏览器标签页标题 (对话主题)
  */
 
 (function () {
@@ -40,55 +41,7 @@
                 'user-query'
             ]
         },
-        ERROR_KEYWORDS: ['网络错误', 'Network error', '重试', 'Retry', '出错', 'error', '失败', 'failed'],
-        // 样式
-        CSS: {
-            SCROLL_BTN: `
-                #gemini-scroll-bottom-btn {
-                    position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px;
-                    background-color: #f1f3f4; color: #444746; border-radius: 50%;
-                    display: flex; align-items: center; justify-content: center;
-                    cursor: pointer; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-                    z-index: 9999; transition: all 0.2s; opacity: 0.8;
-                }
-                #gemini-scroll-bottom-btn:hover {
-                    background-color: #e3e3e3; opacity: 1; transform: translateY(-2px);
-                    box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
-                }
-                #gemini-scroll-bottom-btn:active { transform: scale(0.9); }
-                @media (max-width: 900px) { 
-                    #gemini-scroll-bottom-btn { bottom: 150px !important; }
-                    #gemini-scroll-toggle-btn { bottom: 208px !important; }
-                }
-            `,
-            SCROLL_TOGGLE_BTN: `
-                #gemini-scroll-toggle-btn {
-                    position: fixed; bottom: 78px; right: 20px; width: 48px; height: 48px;
-                    background-color: #1a73e8; color: white; border-radius: 50%;
-                    display: flex; align-items: center; justify-content: center;
-                    cursor: pointer; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-                    z-index: 9999; transition: all 0.2s; opacity: 0.9;
-                    font-size: 20px;
-                }
-                #gemini-scroll-toggle-btn:hover {
-                    opacity: 1; transform: translateY(-2px);
-                    box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
-                }
-                #gemini-scroll-toggle-btn:active { transform: scale(0.9); }
-                #gemini-scroll-toggle-btn.disabled {
-                    background-color: #dadce0; color: #5f6368;
-                }
-            `,
-            TOGGLE_BTN: `
-                .gemini-helper-toggle-btn {
-                    cursor: pointer; margin: 6px 12px; padding: 8px 0; font-size: 13px;
-                    color: #444746; background: transparent; border-radius: 100px;
-                    text-align: center; user-select: none; transition: background 0.2s;
-                    font-family: "Google Sans", sans-serif;
-                }
-                .gemini-helper-toggle-btn:hover { background: rgba(0,0,0,0.06); }
-            `
-        }
+        ERROR_KEYWORDS: ['网络错误', 'Network error', '重试', 'Retry', '出错', 'error', '失败', 'failed']
     };
 
     // ==================== 工具类 ====================
@@ -360,7 +313,6 @@
         init() {
             if (this.config.scrollBtn) this._injectScrollButton();
             this._injectScrollToggleButton();
-            Utils.injectStyle('gemini-helper-toggle-style', CONFIG.CSS.TOGGLE_BTN);
 
             // 定时检查 My Stuff，因为它是动态加载的
             setInterval(() => this._hideMyStuff(), 1000);
@@ -427,7 +379,6 @@
 
         _injectScrollButton() {
             if (document.getElementById('gemini-scroll-bottom-btn')) return;
-            Utils.injectStyle('gemini-scroll-btn-style', CONFIG.CSS.SCROLL_BTN);
 
             const btn = document.createElement('div');
             btn.id = 'gemini-scroll-bottom-btn';
@@ -454,7 +405,6 @@
 
         _injectScrollToggleButton() {
             if (document.getElementById('gemini-scroll-toggle-btn')) return;
-            Utils.injectStyle('gemini-scroll-toggle-style', CONFIG.CSS.SCROLL_TOGGLE_BTN);
 
             const btn = document.createElement('div');
             btn.id = 'gemini-scroll-toggle-btn';
@@ -469,19 +419,19 @@
 
                 // Notify scroll-blocker.js
                 window.postMessage({
-                    type: 'GEMINI_SCROLL_TOGGLE',
+                    type: G_ACTIONS.MSG_SCROLL_TOGGLE,
                     enabled: this.config.scrollBlockerEnabled
                 }, '*');
 
                 // Save to storage
-                chrome.storage.local.set({ scrollBlockerEnabled: this.config.scrollBlockerEnabled });
+                chrome.storage.local.set({ [G_SETTINGS.SCROLL_ENABLED]: this.config.scrollBlockerEnabled });
             };
 
             document.body.appendChild(btn);
 
             // Sync initial state from storage
-            chrome.storage.local.get(['scrollBlockerEnabled'], (result) => {
-                this.config.scrollBlockerEnabled = result.scrollBlockerEnabled !== false;
+            chrome.storage.local.get([G_SETTINGS.SCROLL_ENABLED], (result) => {
+                this.config.scrollBlockerEnabled = result[G_SETTINGS.SCROLL_ENABLED] !== false;
                 this._updateScrollToggleButton(this.config.scrollBlockerEnabled);
             });
         }
@@ -510,175 +460,9 @@
             this.list = null;
             this.toggleBtn = null;
             this.isExpanded = true;
-            this._injectStyles();
         }
 
-        _injectStyles() {
-            const css = `
-                #gemini-timeline-sidebar {
-                    position: fixed;
-                    top: 100px;
-                    right: 20px;
-                    width: 260px;
-                    max-height: calc(100vh - 140px);
-                    background: rgba(255, 255, 255, 0.96);
-                    backdrop-filter: blur(12px);
-                    border: 1px solid #e0e0e0;
-                    border-radius: 16px;
-                    box-shadow: 0 8px 24px rgba(0,0,0,0.12);
-                    z-index: 9998;
-                    display: flex;
-                    flex-direction: column;
-                    transition: transform 0.3s ease, opacity 0.3s ease;
-                    font-family: "Google Sans", "Segoe UI", sans-serif;
-                }
-                
-                #gemini-timeline-sidebar.collapsed {
-                    transform: translateX(110%);
-                    opacity: 0;
-                    pointer-events: none;
-                }
 
-                .timeline-header {
-                    padding: 14px 18px;
-                    border-bottom: 1px solid #eee;
-                    font-weight: 600;
-                    color: #1a73e8;
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    font-size: 15px;
-                }
-
-                .timeline-content {
-                    flex: 1;
-                    overflow-y: auto;
-                    padding: 8px 0;
-                }
-                
-                /* Custom Scrollbar */
-                .timeline-content::-webkit-scrollbar { width: 5px; }
-                .timeline-content::-webkit-scrollbar-thumb { background: #c4c4c4; border-radius: 3px; }
-                .timeline-content::-webkit-scrollbar-thumb:hover { background: #999; }
-
-                .timeline-entry {
-                    padding: 10px 18px;
-                    cursor: pointer;
-                    font-size: 13px;
-                    color: #3c4043;
-                    transition: all 0.2s ease;
-                    border-left: 3px solid transparent;
-                    display: flex;
-                    gap: 10px;
-                    align-items: flex-start;
-                    line-height: 1.5;
-                }
-
-                .timeline-entry:hover {
-                    background: linear-gradient(90deg, #f0f7ff 0%, transparent 100%);
-                }
-
-                .timeline-entry.active {
-                    background: linear-gradient(90deg, #e8f0fe 0%, #f8fbff 100%);
-                    color: #1a73e8;
-                    border-left-color: #1a73e8;
-                }
-
-                .timeline-entry .role-icon {
-                    width: 22px;
-                    height: 22px;
-                    border-radius: 50%;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    font-size: 11px;
-                    font-weight: 600;
-                    flex-shrink: 0;
-                    margin-top: 1px;
-                }
-
-                .timeline-entry .role-icon.user-icon {
-                    background: linear-gradient(135deg, #34a853 0%, #0f9d58 100%);
-                    color: white;
-                }
-
-                .timeline-entry .role-icon.model-icon {
-                    background: linear-gradient(135deg, #4285f4 0%, #1a73e8 100%);
-                    color: white;
-                }
-
-                .timeline-entry .text {
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                    display: -webkit-box;
-                    -webkit-line-clamp: 2;
-                    -webkit-box-orient: vertical;
-                }
-
-                /* Floating Toggle Button */
-                #gemini-timeline-toggle {
-                    position: fixed;
-                    right: 20px;
-                    top: 100px;
-                    width: 36px;
-                    height: 36px;
-                    background: linear-gradient(135deg, #4285f4 0%, #1a73e8 100%);
-                    color: white;
-                    border: none;
-                    border-radius: 50%;
-                    display: none;
-                    align-items: center;
-                    justify-content: center;
-                    cursor: pointer;
-                    box-shadow: 0 4px 12px rgba(26,115,232,0.3);
-                    z-index: 9997;
-                    transition: all 0.2s ease;
-                    font-size: 16px;
-                }
-                
-                #gemini-timeline-toggle:hover {
-                    transform: scale(1.1);
-                    box-shadow: 0 6px 16px rgba(26,115,232,0.4);
-                }
-
-                /* ========== Dark Mode Support ========== */
-                @media (prefers-color-scheme: dark) {
-                    #gemini-timeline-sidebar {
-                        background: rgba(32, 33, 36, 0.96);
-                        border-color: #3c4043;
-                        box-shadow: 0 8px 24px rgba(0,0,0,0.4);
-                    }
-
-                    .timeline-header {
-                        border-bottom-color: #3c4043;
-                        color: #8ab4f8;
-                    }
-
-                    .timeline-content::-webkit-scrollbar-thumb { background: #5f6368; }
-                    .timeline-content::-webkit-scrollbar-thumb:hover { background: #8e918f; }
-
-                    .timeline-entry {
-                        color: #e8eaed;
-                    }
-
-                    .timeline-entry:hover {
-                        background: linear-gradient(90deg, rgba(138,180,248,0.1) 0%, transparent 100%);
-                    }
-
-                    .timeline-entry.active {
-                        background: linear-gradient(90deg, rgba(138,180,248,0.15) 0%, transparent 100%);
-                        color: #8ab4f8;
-                        border-left-color: #8ab4f8;
-                    }
-
-                    #gemini-timeline-toggle {
-                        background: linear-gradient(135deg, #8ab4f8 0%, #669df6 100%);
-                        box-shadow: 0 4px 12px rgba(138,180,248,0.3);
-                    }
-                }
-            `;
-            Utils.injectStyle('gemini-timeline-style', css);
-        }
 
         init() {
             // Hide Timeline Sidebar in Side Panel (Narrow Screen or Iframe)
@@ -856,6 +640,61 @@
             return null;
         }
 
+        _updateDocumentTitle(items) {
+            let newTitle = '';
+
+            // Strategy 1: Explicit Conversation Title Element (Priority)
+            let titleEl = document.querySelector('h1, [data-test-id="conversation-title"], [data-testid="conversation-title"]');
+
+            // 1.2 Broad search: look for any element that might be a title in the header
+            if (!titleEl) {
+                // Search for buttons/divs in the top bar (header area)
+                const candidates = Array.from(document.querySelectorAll('header button, header [role="button"], .top-bar button'));
+                const topCandidates = candidates.filter(el => {
+                    const rect = el.getBoundingClientRect();
+                    return rect.top < 100 && rect.height > 20 && el.innerText.trim().length > 2;
+                });
+
+                if (topCandidates.length > 0) {
+                    titleEl = topCandidates.reduce((prev, curr) =>
+                        curr.innerText.length > prev.innerText.length ? curr : prev
+                    );
+                }
+            }
+
+            // 1.3 Super Fallback: Search for anything that looks like the title in the upper part of the screen
+            if (!titleEl) {
+                const h2s = Array.from(document.querySelectorAll('h2, h3'));
+                titleEl = h2s.find(el => {
+                    const rect = el.getBoundingClientRect();
+                    return rect.top < 150 && rect.left > 100; // Likely center/left-center top
+                });
+            }
+
+            if (titleEl && titleEl.offsetHeight > 0) {
+                const text = titleEl.innerText.trim().split('\n')[0].trim(); // Take first line
+                const ignoreList = ['Gemini', 'Gemini Advanced', 'Chats', 'New Chat', '对话', '新对话'];
+                if (text.length > 1 && !ignoreList.includes(text)) {
+                    newTitle = text;
+                }
+            }
+
+            // Strategy 2: Fallback to First User Query
+            if (!newTitle) {
+                const firstUserMsg = items.find(item => item.role === 'user');
+                if (firstUserMsg && firstUserMsg.text) {
+                    newTitle = firstUserMsg.text;
+                }
+            }
+
+            // Strategy 3: Update and Persist
+            if (newTitle) {
+                if (window.geminiTitleMonitor) {
+                    window.geminiTitleMonitor.setDesiredTitle(newTitle);
+                }
+            }
+        }
+
         _scan() {
             const specificItems = [];
             const seenIds = new Set(); // Track added IDs to prevent duplicates in current pass
@@ -983,13 +822,60 @@
             if (currentHash !== newHash) {
                 this.items = finalItems;
                 this.ui.render(finalItems);
+                this._updateDocumentTitle(finalItems);
 
                 // Also broadcast for Side Panel
                 chrome.runtime.sendMessage({
-                    type: 'GEMINI_TIMELINE_UPDATE',
+                    type: G_ACTIONS.TIMELINE_UPDATE,
                     data: finalItems
                 }).catch(() => { }); // Ignore errors if no receiver
             }
+        }
+    }
+
+
+    // ==================== 模块：Title Monitor (标题持久化) ====================
+
+    class TitleMonitor {
+        constructor() {
+            this.desiredTitle = '';
+            this.observer = null;
+            this.isEnforcing = false;
+        }
+
+        init() {
+            // Observe the <title> tag for changes
+            const titleElement = document.querySelector('title');
+            if (titleElement) {
+                this.observer = new MutationObserver(this._onTitleChange.bind(this));
+                this.observer.observe(titleElement, { childList: true });
+            }
+
+            // Periodic Heartbeat Check (Crucial for aggressive SPAs)
+            setInterval(() => this._enforce(), 2000);
+
+            window.geminiTitleMonitor = this;
+        }
+
+        setDesiredTitle(title) {
+            if (this.desiredTitle === title) return;
+            this.desiredTitle = title;
+            console.log('[Gemini 助手] Target Title set to:', title);
+            this._enforce();
+        }
+
+        _onTitleChange(mutations) {
+            if (this.isEnforcing) return;
+            this._enforce();
+        }
+
+        _enforce() {
+            if (!this.desiredTitle) return;
+            if (document.title === this.desiredTitle) return;
+
+            this.isEnforcing = true;
+            document.title = this.desiredTitle;
+            setTimeout(() => { this.isEnforcing = false; }, 0);
         }
     }
 
@@ -1001,6 +887,7 @@
             this.stateMonitor = new StateMonitor();
             this.markdownPatcher = new MarkdownPatcher();
             this.uiEnhancer = new UIEnhancer();
+            this.titleMonitor = new TitleMonitor();
 
             this.timelineUI = new TimelineUI();
             this.timelineScanner = new TimelineScanner(this.timelineUI);
@@ -1011,6 +898,7 @@
         init() {
             this._syncSettings();
             this.uiEnhancer.init();
+            this.titleMonitor.init();
 
             this.timelineUI.init();
             this.timelineScanner.init();
@@ -1056,26 +944,26 @@
         }
 
         _syncSettings() {
-            chrome.storage.local.get(['scrollBlockerEnabled', 'notificationEnabled', 'myStuffHideEnabled'], (result) => {
+            chrome.storage.local.get([G_SETTINGS.SCROLL_ENABLED, G_SETTINGS.NOTIFY_ENABLED, G_SETTINGS.MY_STUFF_HIDE], (result) => {
                 // 通知 scroll-blocker
                 window.postMessage({
-                    type: 'GEMINI_SCROLL_TOGGLE',
-                    enabled: result.scrollBlockerEnabled !== false
+                    type: G_ACTIONS.MSG_SCROLL_TOGGLE,
+                    enabled: result[G_SETTINGS.SCROLL_ENABLED] !== false
                 }, '*');
 
                 this.uiEnhancer.updateConfig({
-                    myStuffHide: result.myStuffHideEnabled !== false,
+                    myStuffHide: result[G_SETTINGS.MY_STUFF_HIDE] !== false,
                 });
             });
         }
 
         _initMessageListener() {
             chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-                if (message.action === 'toggleScroll') {
-                    window.postMessage({ type: 'GEMINI_SCROLL_TOGGLE', enabled: message.enabled }, '*');
+                if (message.action === G_ACTIONS.TOGGLE_SCROLL) {
+                    window.postMessage({ type: G_ACTIONS.MSG_SCROLL_TOGGLE, enabled: message.enabled }, '*');
                     sendResponse({ success: true });
                 }
-                else if (message.action === 'toggleMyStuffHide') {
+                else if (message.action === G_ACTIONS.TOGGLE_MY_STUFF) {
                     this.uiEnhancer.updateConfig({ myStuffHide: message.enabled });
                     sendResponse({ success: true });
                 }

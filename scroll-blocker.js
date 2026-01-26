@@ -187,7 +187,7 @@
     function initMessaging() {
         window.addEventListener('message', (event) => {
             if (event.source !== window) return;
-            if (event.data?.type === 'GEMINI_SCROLL_TOGGLE') {
+            if (event.data?.type === G_ACTIONS.MSG_SCROLL_TOGGLE) {
                 State.blocked = event.data.enabled;
                 debugLog('滚动拦截状态更新:', State.blocked);
             }
@@ -206,7 +206,7 @@
             debugLog('滚动拦截系统启动完毕');
         }, CONFIG.ACTIVATION_DELAY);
 
-        console.log('[Gemini 助手] 滚动拦截脚本已加载 v1.4.0');
+        console.log('[Gemini 助手] 滚动拦截脚本已加载');
 
         // Expose state for debugging (only when DEBUG is enabled)
         if (CONFIG.DEBUG) {

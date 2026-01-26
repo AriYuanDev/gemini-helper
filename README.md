@@ -2,7 +2,7 @@
 
 > 为 Google Gemini 提供生成完成通知、滚动优化、侧边栏支持、**对话时间轴导航**等增强功能的 Chrome 扩展。
 
-![Version](https://img.shields.io/badge/version-1.5.0-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
+![Version](https://img.shields.io/badge/version-1.6.0-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
 
 ## 📋 目录
 
@@ -33,6 +33,7 @@
 | ⚡ **极致性能** | 始终拦截程序化滚动，不影响用户手动滚轮/键盘操作 |
 | 📝 **Markdown 修复** | 集成 `markdown-it` 引擎，完美修复 bold 语法 (`**text**`) 在流式输出及智能引号下的渲染问题 |
 | ⚙️ **独立配置** | 通过选项面板 (Options) 可单独启用/禁用各个功能模块 |
+| 🏷️ **动态标签页标题** | 自动将浏览器标签页标题修改为当前对话主题，并防止被网页强制改回 "Chats" |
 
 ---
 
@@ -183,6 +184,10 @@ Gemini 的 DOM 结构复杂，滚动容器不一定是 `body`。我们采用**�
 ---
 
 ## 更新日志
+
+### v1.6.0 (2026-01-26)
+- ✨ **新增**：动态标签页标题功能，自动识别对话主题并锁定标题
+- 🛠️ **修复**：解决 Gemini 网页自动将标题重置为 "Chats" 的问题
 
 ### v1.5.0 (2026-01-22)
 - ✨ **新增**：对话时间轴导航面板，点击即跳转
