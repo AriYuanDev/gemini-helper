@@ -285,4 +285,50 @@
     .gemini-helper-toggle-btn:hover {
         background: rgba(255, 255, 255, 0.1);
     }
+
+    .gemini-helper-listen-btn svg {
+        color: #e8eaed;
+    }
+}
+
+/* ==================== 注入朗读按钮样式 (Listen Button) ==================== */
+
+.gemini-helper-listen-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    /* 恢复为 40px 以获得更饱满的点击区域 */
+    height: 40px;
+    min-width: 40px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    color: #444746;
+    transition: background 0.2s;
+    margin: 0;
+    padding: 0;
+    vertical-align: middle;
+    outline: none;
+    position: relative;
+    box-sizing: border-box;
+}
+
+.gemini-helper-listen-btn:hover {
+    background-color: rgba(68, 71, 70, 0.08);
+}
+
+.gemini-helper-listen-btn:active {
+    background-color: rgba(68, 71, 70, 0.12);
+}
+
+.gemini-helper-listen-btn svg {
+    width: 24px;
+    /* 标准 Material Icon 大小 */
+    height: 24px;
+    fill: currentColor;
+    display: block;
+    pointer-events: none;
+    margin: 0;
 }

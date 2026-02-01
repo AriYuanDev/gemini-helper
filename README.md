@@ -2,7 +2,7 @@
 
 > 为 Google Gemini 提供生成完成通知、滚动优化、侧边栏支持、**对话时间轴导航**等增强功能的 Chrome 扩展。
 
-![Version](https://img.shields.io/badge/version-1.6.0-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
+![Version](https://img.shields.io/badge/version-1.7.0-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
 
 ## 📋 目录
 
@@ -20,6 +20,7 @@
 
 | 功能 | 描述 |
 |------|------|
+| 🔊 **一键朗读** | 消息下方注入专用喇叭图标，自动触发 Gemini 原生朗读功能，无需手动点开菜单 |
 | 📅 **对话时间轴** | 页面右侧浮动时间轴面板，显示所有对话条目，点击即可跳转定位 |
 | 🌓 **暗色模式适配** | 自动检测系统主题，时间轴面板完美适配亮/暗两种模式 |
 | 🔔 **生成完成通知** | AI 回复生成完毕后发送桌面系统通知，**后台标签页也能可靠触发** |
@@ -184,6 +185,11 @@ Gemini 的 DOM 结构复杂，滚动容器不一定是 `body`。我们采用**�
 ---
 
 ## 更新日志
+
+### v1.7.0 (2026-02-01)
+- ✨ **新增**：一键朗读功能，在消息操作栏直接注入喇叭图标
+- 🎨 **优化**：完美适配 Material Outlined 风格图标及对齐位置
+- 🛡️ **优化**：增强 DOM 注入的稳健性，防止在复杂/嵌套布局下重复注入按钮
 
 ### v1.6.0 (2026-01-26)
 - ✨ **新增**：动态标签页标题功能，自动识别对话主题并锁定标题

@@ -39,6 +39,15 @@
                 'message-content',
                 '.model-response-text',
                 'user-query'
+            ],
+            ACTION_BAR: '.message-actions, [data-test-id="message-actions-container"]',
+            // 如果上述主容器找不到，内部会自动尝试找 .more-menu-button-container
+            THREE_DOTS_BUTTON: 'button[data-test-id="more-menu-button"], button[aria-label*="more options"], button[aria-label*="更多选项"]',
+            QUILLBOT_BUTTON: 'button[aria-label*="QuillBot"], button[title*="QuillBot"], .quillbot-button',
+            LISTEN_BUTTON: [
+                'button[aria-label="Text to speech"]',
+                'button[aria-label="收听"]',
+                'button[aria-label="Listen"]'
             ]
         },
         ERROR_KEYWORDS: ['网络错误', 'Network error', '重试', 'Retry', '出错', 'error', '失败', 'failed']
@@ -315,7 +324,10 @@
             this._injectScrollToggleButton();
 
             // 定时检查 My Stuff，因为它是动态加载的
-            setInterval(() => this._hideMyStuff(), 1000);
+            setInterval(() => {
+                this._hideMyStuff();
+                this._injectListenButtons();
+            }, 1000);
         }
 
         updateConfig(newConfig) {
@@ -449,6 +461,90 @@
                 btn.title = '滚动拦截：关闭（点击开启）';
                 btn.classList.add('disabled');
             }
+        }
+
+        // --- Listen Button Injection Logic ---
+
+        _injectListenButtons() {
+            const actionBars = document.querySelectorAll('.message-actions, [data-test-id="message-actions-container"], .more-menu-button-container');
+            actionBars.forEach(bar => {
+                // 如果父级已经在处理过的容器中，跳过，防止嵌套注入
+                if (bar.parentElement && bar.parentElement.closest('[data-gemini-helper-processed]')) return;
+
+                // 使用属性标记法，更稳健
+                if (bar.hasAttribute('data-gemini-helper-processed')) return;
+
+                // 再次检查子元素，双重保险
+                if (bar.querySelector('.gemini-helper-listen-btn')) {
+                    bar.setAttribute('data-gemini-helper-processed', 'true');
+                    return;
+                }
+
+                const btn = document.createElement('button');
+                btn.className = 'gemini-helper-listen-btn';
+                btn.setAttribute('aria-label', 'Listen');
+                btn.title = '一键朗读';
+                btn.innerHTML = `
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" fill="currentColor"/>
+                    </svg>
+                `;
+
+                btn.onclick = (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this._triggerListen(bar);
+                };
+
+                // 插入逻辑：优先插在 QuillBot 之前，如果没有，则插在三个点之前
+                const quillbot = bar.querySelector(CONFIG.SELECTORS.QUILLBOT_BUTTON);
+                const threeDots = bar.querySelector(CONFIG.SELECTORS.THREE_DOTS_BUTTON);
+
+                if (quillbot) {
+                    bar.insertBefore(btn, quillbot);
+                    console.log('[Gemini 助手] 已将朗读图标插入在 QuillBot 之前');
+                } else if (threeDots) {
+                    bar.insertBefore(btn, threeDots);
+                } else {
+                    bar.appendChild(btn);
+                }
+
+                // 标记已处理
+                bar.setAttribute('data-gemini-helper-processed', 'true');
+            });
+        }
+
+        async _triggerListen(actionBar) {
+            // 1. 找到该消息内部的三个点按钮
+            const threeDots = actionBar.querySelector(CONFIG.SELECTORS.THREE_DOTS_BUTTON);
+            if (!threeDots) {
+                console.warn('[Gemini 助手] 未找到菜单按钮');
+                return;
+            }
+
+            // 2. 点击展开菜单
+            threeDots.click();
+
+            // 3. 等待菜单出现并点击朗读
+            // 菜单是全局生成的，所以我们要扫描整个 Body
+            let attempts = 0;
+            const findAndClick = setInterval(() => {
+                attempts++;
+                let listenBtn = null;
+                for (const selector of CONFIG.SELECTORS.LISTEN_BUTTON) {
+                    listenBtn = document.querySelector(selector);
+                    if (listenBtn) break;
+                }
+
+                if (listenBtn) {
+                    listenBtn.click();
+                    clearInterval(findAndClick);
+                    console.log('[Gemini 助手] 已触发朗读');
+                } else if (attempts > 20) { // 2秒超时
+                    clearInterval(findAndClick);
+                    console.warn('[Gemini 助手] 朗读按钮未出现或超时');
+                }
+            }, 100);
         }
     }
 
