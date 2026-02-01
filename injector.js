@@ -118,6 +118,49 @@
                 }
             }
             return bestCandidate;
+        },
+
+        /**
+         * 检查扩展上下文是否有效 (防止 "Extension context invalidated" 错误)
+         */
+        isContextValid() {
+            return !!(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id);
+        },
+
+        /**
+         * 安全地发送消息到 Service Worker
+         */
+        sendMessage(msg, callback) {
+            if (!this.isContextValid()) {
+                console.warn('[Gemini 助手] 扩展上下文已失效，跳过消息发送:', msg.action || 'unknown');
+                return;
+            }
+            try {
+                // 如果没有提供 callback，则不向 chrome.runtime.sendMessage 传递回调
+                if (!callback) {
+                    chrome.runtime.sendMessage(msg).catch(() => { });
+                    return;
+                }
+
+                chrome.runtime.sendMessage(msg, (response) => {
+                    const lastErr = chrome.runtime.lastError;
+                    if (lastErr) {
+                        const errMsg = lastErr.message || '';
+                        // 忽略非致命错误：上下文失效、消息通道关闭等
+                        if (/context invalidated|message port closed|could not establish connection/i.test(errMsg)) {
+                            return;
+                        }
+                        console.error('[Gemini 助手] Runtime.sendMessage error:', errMsg);
+                    }
+                    if (callback) callback(response);
+                });
+            } catch (e) {
+                if (/context invalidated/i.test(e.message)) {
+                    console.warn('[Gemini 助手] 发送消息时发现上下文已失效');
+                } else {
+                    console.error('[Gemini 助手] 发送消息出现异常:', e);
+                }
+            }
         }
     };
 
@@ -436,16 +479,20 @@
                 }, '*');
 
                 // Save to storage
-                chrome.storage.local.set({ [G_SETTINGS.SCROLL_ENABLED]: this.config.scrollBlockerEnabled });
+                if (Utils.isContextValid()) {
+                    chrome.storage.local.set({ [G_SETTINGS.SCROLL_ENABLED]: this.config.scrollBlockerEnabled });
+                }
             };
 
             document.body.appendChild(btn);
 
             // Sync initial state from storage
-            chrome.storage.local.get([G_SETTINGS.SCROLL_ENABLED], (result) => {
-                this.config.scrollBlockerEnabled = result[G_SETTINGS.SCROLL_ENABLED] !== false;
-                this._updateScrollToggleButton(this.config.scrollBlockerEnabled);
-            });
+            if (Utils.isContextValid()) {
+                chrome.storage.local.get([G_SETTINGS.SCROLL_ENABLED], (result) => {
+                    this.config.scrollBlockerEnabled = result[G_SETTINGS.SCROLL_ENABLED] !== false;
+                    this._updateScrollToggleButton(this.config.scrollBlockerEnabled);
+                });
+            }
         }
 
         _updateScrollToggleButton(enabled) {
@@ -555,7 +602,7 @@
             this.container = null;
             this.list = null;
             this.toggleBtn = null;
-            this.isExpanded = true;
+            this.isExpanded = false;
         }
 
 
@@ -685,13 +732,12 @@
         }
 
         _hash(str) {
-            let hash = 0;
+            let hash = 2166136261 >>> 0;
             for (let i = 0; i < str.length; i++) {
-                const char = str.charCodeAt(i);
-                hash = (hash << 5) - hash + char;
-                hash |= 0;
+                hash ^= str.charCodeAt(i);
+                hash = Math.imul(hash, 16777619);
             }
-            return 'id-' + Math.abs(hash);
+            return 'id-' + (hash >>> 0).toString(36);
         }
 
         _isDenied(text) {
@@ -921,10 +967,10 @@
                 this._updateDocumentTitle(finalItems);
 
                 // Also broadcast for Side Panel
-                chrome.runtime.sendMessage({
-                    type: G_ACTIONS.TIMELINE_UPDATE,
+                Utils.sendMessage({
+                    action: G_ACTIONS.TIMELINE_UPDATE,
                     data: finalItems
-                }).catch(() => { }); // Ignore errors if no receiver
+                });
             }
         }
     }
@@ -1010,6 +1056,9 @@
         }
 
         _initObserver() {
+            // 性能优化：优先监听 main 容器，如果找不到再退而求其次监听 body
+            const target = document.querySelector('main') || document.body;
+
             this.observer = new MutationObserver((mutations) => {
                 // 1. 状态监测
                 this.stateMonitor.check();
@@ -1031,15 +1080,19 @@
                 }
             });
 
-            this.observer.observe(document.body, {
+            this.observer.observe(target, {
                 childList: true,
                 subtree: true,
                 attributes: true,
-                attributeFilter: ['aria-label', 'class', 'style', 'hidden', 'disabled']
+                // 性能优化：仅监听可能影响 UI 布局和状态的属性
+                attributeFilter: ['aria-label', 'class', 'style']
             });
+            console.log(`[Gemini 助手] 性能优化：已启动对 ${target.tagName} 的精细化监听`);
         }
 
         _syncSettings() {
+            if (!Utils.isContextValid()) return;
+
             chrome.storage.local.get([G_SETTINGS.SCROLL_ENABLED, G_SETTINGS.NOTIFY_ENABLED, G_SETTINGS.MY_STUFF_HIDE], (result) => {
                 // 通知 scroll-blocker
                 window.postMessage({
@@ -1054,6 +1107,7 @@
         }
 
         _initMessageListener() {
+            if (!Utils.isContextValid()) return;
             chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 if (message.action === G_ACTIONS.TOGGLE_SCROLL) {
                     window.postMessage({ type: G_ACTIONS.MSG_SCROLL_TOGGLE, enabled: message.enabled }, '*');

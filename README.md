@@ -2,7 +2,7 @@
 
 > 为 Google Gemini 提供生成完成通知、滚动优化、侧边栏支持、**对话时间轴导航**等增强功能的 Chrome 扩展。
 
-![Version](https://img.shields.io/badge/version-1.7.0-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
+![Version](https://img.shields.io/badge/version-1.8.0-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
 
 ## 📋 目录
 
@@ -109,7 +109,10 @@ graph TD
     Storage -->|配置变更| Injector
     Injector -->|消息转发| ScrollBlocker
     Network -->|移除 header| CSP["X-Frame-Options / CSP"]
-```
+6.  **上下文失效保护 (v1.7.5 新增)**:
+    -   **问题**：当扩展被更新或手动重载后，页面中残留的旧内容脚本在尝试调用 `chrome.runtime` API 时会抛出致命错误。
+    -   **方案**：在所有 Chrome API 调用前置 `Utils.isContextValid()` 检查，并使用 `Utils.sendMessage` 安全包装器。
+    -   **效果**：极大提升了开发调试和频繁更新场景下的稳定性，确保旧脚本静默失效而不报错。
 
 ### 关键技术点
 
@@ -140,6 +143,10 @@ graph TD
     -   **DOM 顺序排序**：使用 `compareDocumentPosition` 确保时间轴顺序与页面视觉顺序一致。
     -   **暗色模式**：通过 `prefers-color-scheme` 媒体查询自动适配系统主题。
     -   **窄屏适配**：在侧边栏等窄屏环境下自动隐藏，避免 UI 拥挤。
+
+6.  **深度架构优化 - Roadmap (v1.8.0 实施)**:
+    -   **精细化监听**: 将 `MutationObserver` 监听范围收窄至 `main` 容器，并剔除非 UI 关键属性监听，大幅降低 CPU 开销。
+    -   **后台内存卸载**: 为 Service Worker 增加 TTL (Time-To-Live) 清理机制，每分钟自动释放陈旧请求记录，确保长周期运行下的零内存泄漏。
 
 ---
 
@@ -194,6 +201,20 @@ Gemini 的 DOM 结构复杂，滚动容器不一定是 `body`。我们采用**�
 ### v1.6.0 (2026-01-26)
 - ✨ **新增**：动态标签页标题功能，自动识别对话主题并锁定标题
 - 🛠️ **修复**：解决 Gemini 网页自动将标题重置为 "Chats" 的问题
+
+### v1.8.0 (2026-02-01)
+- 🚀 **路线图实施**：全面达成深度审计提出的性能与内存优化指标。
+- ⚡ **性能精细化**：`MutationObserver` 锁定 `main` 容器，大幅降低流式输出下的主线程压力。
+- 🧠 **内存健壮性**：Service Worker 增加请求记录自动清理机制，实现零内存泄漏隐患。
+- 🛡️ **稳定性闭环**：整合所有 v1.7.x 系列的 context 失效保护与通信优化。
+
+### v1.7.8 (2026-02-01)
+- 🛡️ **稳定性增强**：彻底修复 `Extension context invalidated` 导致的脚本崩溃。
+- 🛡️ **通道优化**：通过 background 兜底响应，解决 `Message port closed` 报错。
+- 🎨 **UI 统一**：所有悬浮按钮（时间轴、防滚动、一键到底）尺寸统一为 48px，视觉更平衡。
+- 📅 **时间轴默认折叠**：时间轴面板默认以图标形式展示，减少对内容的初始遮挡。
+- ⚡ **性能飞跃**：Markdown 渲染优化为基于 Range 的局部补丁，不破坏原始 DOM 结构及事件。
+- 🏷️ **标题管理优化**：优化对话主题识别逻辑，确保标签页标题持久且准确。
 
 ### v1.5.0 (2026-01-22)
 - ✨ **新增**：对话时间轴导航面板，点击即跳转

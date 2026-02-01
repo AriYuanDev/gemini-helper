@@ -22,6 +22,22 @@ const notificationUrlMap = new Map();
 
 // 追踪正在进行的请求
 const ongoingRequests = new Map(); // requestId -> { tabId, startTime }
+const REQUEST_CLEANUP_THRESHOLD = 5 * 60 * 1000; // 5 分钟超时清理
+
+// 定期清理陈旧请求，防止内存泄漏
+setInterval(() => {
+    const now = Date.now();
+    let cleanupCount = 0;
+    for (const [requestId, request] of ongoingRequests.entries()) {
+        if (now - request.startTime > REQUEST_CLEANUP_THRESHOLD) {
+            ongoingRequests.delete(requestId);
+            cleanupCount++;
+        }
+    }
+    if (cleanupCount > 0) {
+        console.log(`[Gemini 助手] 内存管理：已自动清理 ${cleanupCount} 条陈旧请求记录`);
+    }
+}, 60 * 1000); // 每分钟检查一次
 
 // 监听请求开始
 chrome.webRequest.onBeforeRequest.addListener(
@@ -126,6 +142,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 [G_SETTINGS.NOTIFY_ENABLED]: result[G_SETTINGS.NOTIFY_ENABLED] !== false
             });
         });
+        return true;
+    }
+
+    // 3. 时间轴更新 (由 Side Panel 接收，此处仅做兜底防止由于没有任何监听者而报错)
+    if (message.action === G_ACTIONS.TIMELINE_UPDATE) {
+        sendResponse({ success: true });
         return true;
     }
 });
