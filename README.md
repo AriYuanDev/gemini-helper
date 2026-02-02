@@ -208,6 +208,12 @@ Gemini 的 DOM 结构复杂，滚动容器不一定是 `body`。我们采用**�
 - 🧠 **内存健壮性**：Service Worker 增加请求记录自动清理机制，实现零内存泄漏隐患。
 - 🛡️ **稳定性闭环**：整合所有 v1.7.x 系列的 context 失效保护与通信优化。
 
+### v1.8.1 (2026-02-02)
+- 🔒 **安全增强**：修复了 `TimelineUI` 中的潜在 XSS 漏洞，改用 `textContent` 安全渲染文本。
+- 🛡️ **逻辑优化**：改进时间轴扫描器的过滤逻辑，防止长文本误判；增强 `TimelineUI` 空值保护。
+- ⚡ **性能微调**：优化滚动容器查找算法 (`findScrollContainer`)，减少全页遍历开销。
+- 📝 **代码规范**：全代码库注释与日志完成英文国际化 (Localization)，并清理冗余代码。
+
 ### v1.7.8 (2026-02-01)
 - 🛡️ **稳定性增强**：彻底修复 `Extension context invalidated` 导致的脚本崩溃。
 - 🛡️ **通道优化**：通过 background 兜底响应，解决 `Message port closed` 报错。

@@ -1,19 +1,19 @@
 /**
- * Gemini 助手 - Content Script
+ * Gemini Helper - Content Script
  * 
- * 功能：
- * 1. 注入滚动拦截脚本到 MAIN world
- * 2. 监听 DOM 变化检测生成状态
- * 3. 发送通知到 Service Worker
- * 4. 隐藏 My Stuff 侧边栏
- * 5. 修复 Markdown 渲染问题
- * 6. 动态管理并锁定浏览器标签页标题 (对话主题)
+ * Features:
+ * 1. Inject scroll interceptor script to MAIN world
+ * 2. Monitor DOM changes to detect generation state
+ * 3. Send notifications to Service Worker
+ * 4. Hide My Stuff sidebar
+ * 5. Fix Markdown rendering issues
+ * 6. Dynamically manage and lock browser tab title (Conversation Subject)
  */
 
 (function () {
     'use strict';
 
-    // ==================== 配置与常量 ====================
+    // ==================== Config & Constants ====================
 
     const CONFIG = {
         SELECTORS: {
@@ -41,7 +41,7 @@
                 'user-query'
             ],
             ACTION_BAR: '.message-actions, [data-test-id="message-actions-container"]',
-            // 如果上述主容器找不到，内部会自动尝试找 .more-menu-button-container
+            // If primary container not found, will try .more-menu-button-container internally
             THREE_DOTS_BUTTON: 'button[data-test-id="more-menu-button"], button[aria-label*="more options"], button[aria-label*="更多选项"]',
             QUILLBOT_BUTTON: 'button[aria-label*="QuillBot"], button[title*="QuillBot"], .quillbot-button',
             LISTEN_BUTTON: [
@@ -53,7 +53,7 @@
         ERROR_KEYWORDS: ['网络错误', 'Network error', '重试', 'Retry', '出错', 'error', '失败', 'failed']
     };
 
-    // ==================== 工具类 ====================
+    // ==================== Utilities ====================
 
     const Utils = {
         debounce(func, wait) {
@@ -78,9 +78,9 @@
             document.head.appendChild(style);
         },
 
-        // 查找最佳滚动容器
+        // Find the best scroll container
         findScrollContainer() {
-            // 策略 1: 从最后一条消息向上找
+            // Strategy 1: Look up from the last message
             for (const selector of CONFIG.SELECTORS.SCROLL_CONTAINER_CANDIDATES) {
                 const messages = document.querySelectorAll(selector);
                 if (messages.length > 0) {
@@ -96,8 +96,9 @@
                 }
             }
 
-            // 策略 2: 找面积最大的滚动容器
-            const allElements = document.querySelectorAll('*');
+            // Strategy 2: Look for the largest scrolling container in the main area
+            const mainArea = document.querySelector('main') || document.body;
+            const allElements = mainArea.querySelectorAll('div, section, article');
             let maxArea = 0;
             let bestCandidate = null;
 
@@ -106,7 +107,7 @@
                     const style = window.getComputedStyle(el);
                     if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
                         const rect = el.getBoundingClientRect();
-                        // 排除可能的侧边栏
+                        // Exclude potential sidebars
                         if (rect.width < 400 && rect.left < 100) continue;
 
                         const area = rect.width * rect.height;
@@ -121,22 +122,22 @@
         },
 
         /**
-         * 检查扩展上下文是否有效 (防止 "Extension context invalidated" 错误)
+         * Check if extension context is valid (prevents "Extension context invalidated" error)
          */
         isContextValid() {
             return !!(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id);
         },
 
         /**
-         * 安全地发送消息到 Service Worker
+         * Safely send message to Service Worker
          */
         sendMessage(msg, callback) {
             if (!this.isContextValid()) {
-                console.warn('[Gemini 助手] 扩展上下文已失效，跳过消息发送:', msg.action || 'unknown');
+                console.warn('[Gemini Helper] Extension context invalidated, skipping message:', msg.action || 'unknown');
                 return;
             }
             try {
-                // 如果没有提供 callback，则不向 chrome.runtime.sendMessage 传递回调
+                // If no callback provided, don't pass one to chrome.runtime.sendMessage
                 if (!callback) {
                     chrome.runtime.sendMessage(msg).catch(() => { });
                     return;
@@ -146,25 +147,25 @@
                     const lastErr = chrome.runtime.lastError;
                     if (lastErr) {
                         const errMsg = lastErr.message || '';
-                        // 忽略非致命错误：上下文失效、消息通道关闭等
+                        // Ignore non-fatal errors: context invalidated, message port closed, etc.
                         if (/context invalidated|message port closed|could not establish connection/i.test(errMsg)) {
                             return;
                         }
-                        console.error('[Gemini 助手] Runtime.sendMessage error:', errMsg);
+                        console.error('[Gemini Helper] Runtime.sendMessage error:', errMsg);
                     }
                     if (callback) callback(response);
                 });
             } catch (e) {
                 if (/context invalidated/i.test(e.message)) {
-                    console.warn('[Gemini 助手] 发送消息时发现上下文已失效');
+                    console.warn('[Gemini Helper] Context invalidated while sending message');
                 } else {
-                    console.error('[Gemini 助手] 发送消息出现异常:', e);
+                    console.error('[Gemini Helper] Exception while sending message:', e);
                 }
             }
         }
     };
 
-    // ==================== 模块：状态监测 ====================
+    // ==================== Module: State Monitor ====================
 
     class StateMonitor {
         constructor() {
@@ -177,10 +178,10 @@
 
             if (this.state === 'idle' && isGenerating) {
                 this.state = 'generating';
-                console.log('[Gemini 助手] 开始生成...');
+                console.log('[Gemini Helper] Generation started...');
             } else if (this.state === 'generating' && !isGenerating) {
                 this.state = 'idle';
-                console.log('[Gemini 助手] 生成完成');
+                console.log('[Gemini Helper] Generation finished');
             }
         }
 
@@ -194,14 +195,18 @@
         get isGenerating() {
             return this.state === 'generating';
         }
+
+        destroy() {
+            // Placeholder for future cleanup
+        }
     }
 
-    // ==================== 模块：Markdown 修复 ====================
+    // ==================== Module: Markdown Patcher ====================
 
     class MarkdownPatcher {
         constructor() {
             this.md = null;
-            this.processedNodes = new WeakSet(); // 避免重复处理
+            this.processedNodes = new WeakSet(); // Avoid duplicate processing
         }
 
         _ensureMarkdownIt() {
@@ -209,18 +214,18 @@
                 this.md = window.markdownit({
                     html: false, linkify: true, breaks: true, typographer: true
                 });
-                console.log('[Gemini 助手] Markdown-it 引擎已就绪');
+                console.log('[Gemini Helper] Markdown-it engine ready');
             }
             return this.md;
         }
 
         fix(mutations) {
-            // 性能优化：仅当 mutation 涉及文本变化或特定容器时才扫描
-            // 如果没有传入 mutations (手动调用)，则全局扫描
+            // Performance optimization: only scan when mutation involves text changes or specific containers
+            // If no mutations provided (manual call), perform a full scan
             const parser = this._ensureMarkdownIt();
             if (!parser) return;
 
-            // 收集候选容器
+            // Collect candidate containers
             let candidates = new Set();
             if (mutations) {
                 for (const m of mutations) {
@@ -231,7 +236,7 @@
                             if (node.nodeType === 1) {
                                 candidates.add(node);
                             } else if (node.nodeType === 3 && node.parentElement) {
-                                // 关键修复：同时捕获新增的 TextNode，这在流式输出中非常常见
+                                // Critical fix: catch added TextNodes, common in streaming output
                                 candidates.add(node.parentElement);
                             }
                         });
@@ -243,7 +248,7 @@
                 });
             }
 
-            // 如果没有明确的目标，可能是在初始化，尝试扫描所有响应容器（节流后）
+            // If no explicit targets, might be initializing, scan all response containers (throttled)
             if (candidates.size === 0 && !mutations) {
                 CONFIG.SELECTORS.RESPONSE_CONTAINER.forEach(sel => {
                     document.querySelectorAll(sel).forEach(el => candidates.add(el));
@@ -255,22 +260,22 @@
 
         _processContainer(container, parser) {
             if (!container) return;
-            // 排除已处理过的节点 (避免无限递归)
+            // Exclude already processed nodes to avoid infinite recursion
             if (this.processedNodes.has(container)) return;
 
-            // 策略 4.0：基于 Range 的精准替换 (Surgical Range Replacement)
-            // 之前的 innerHTML 重写会破坏事件绑定（导致"更多 bug"），
-            // 现在的方案是：只针对 `**` 文本所在的 Range 进行操作，绝不触碰其他 DOM。
+            // Strategy 4.0: Surgical Range Replacement
+            // Prevents UI interaction issues caused by innerHTML overwrites.
+            // Only operates on ranges containing `**` text.
 
-            // 1. 收集所有文本节点，构建"逻辑文本"
+            // 1. Collect all text nodes and build logical text
             const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null, false);
             const textNodes = [];
             let node;
             let fullText = '';
-            const nodeIndices = []; // 记录每个节点在 fullText 中的起始位置
+            const nodeIndices = []; // Record start position of each node in fullText
 
             while (node = walker.nextNode()) {
-                // 忽略脚本、样式等不可见内容内的文本 (虽然 TreeWalker 默认只看 body 内，但以防万一)
+                // Ignore scripts, styles, etc.
                 if (['SCRIPT', 'STYLE'].includes(node.parentElement.tagName)) continue;
 
                 textNodes.push(node);
@@ -278,10 +283,10 @@
                 fullText += node.nodeValue;
             }
 
-            // 没有任何文本，跳过
+            // No text containing **, skip
             if (!fullText.includes('**')) return;
 
-            // 2. 查找匹配
+            // 2. Find matches
             const regex = /\*\*([\s\S]+?)\*\*/g;
             let matches = [];
             let match;
@@ -289,17 +294,17 @@
                 matches.push({
                     start: match.index,
                     end: match.index + match[0].length,
-                    content: match[1] // **content** 中的 content
+                    content: match[1] // The inner content of **content**
                 });
             }
 
             if (matches.length === 0) return;
 
-            // 3. 倒序应用补丁 (避免修改 DOM 后导致后续索引失效)
+            // 3. Apply patches in reverse order to keep indices valid
             for (let i = matches.length - 1; i >= 0; i--) {
                 const { start, end, content } = matches[i];
 
-                // 将逻辑索引映射回 (Node, Offset)
+                // Map logical index back to (Node, Offset)
                 const startPos = this._mapIndexToNode(start, textNodes, nodeIndices);
                 const endPos = this._mapIndexToNode(end, textNodes, nodeIndices);
 
@@ -309,19 +314,18 @@
                         range.setStart(startPos.node, startPos.offset);
                         range.setEnd(endPos.node, endPos.offset);
 
-                        // 渲染 Markdown
+                        // Render Markdown
                         const renderedHtml = parser.renderInline(content);
                         const span = document.createElement('span');
-                        span.className = 'gemini-helper-markdown-fix'; // 标记一下
+                        span.className = 'gemini-helper-markdown-fix'; // Tag for identification
                         span.innerHTML = renderedHtml;
 
-                        // 替换内容
+                        // Replace content
                         range.deleteContents();
                         range.insertNode(span);
 
-                        // 标记这一块已被处理，避免 MutationObserver 重复触发
+                        // Mark as processed to avoid redundant scans
                         this.processedNodes.add(span);
-                        // 同时标记 container，虽然不太精准，但能减少一些扫描
                         this.processedNodes.add(container);
                     } catch (e) {
                         console.error('Gemini Helper: Range patch failed', e);
@@ -331,26 +335,25 @@
         }
 
         _mapIndexToNode(index, textNodes, nodeIndices) {
-            // 二分查找或简单的线性查找（节点数通常不多，线性够快）
+            // Linear search through nodes
             for (let i = 0; i < nodeIndices.length; i++) {
                 const nodeStart = nodeIndices[i];
                 const node = textNodes[i];
                 const nodeEnd = nodeStart + node.nodeValue.length;
 
-                if (index >= nodeStart && index <= nodeEnd) { // 注意 <= nodeEnd 允许在末尾
-                    // 特例处理：如果正好在两个节点边界，优先归入前一个还是后一个？
-                    // Range 也就是 (node, offset).
-                    // index - nodeStart 就是 offset
+                if (index >= nodeStart && index <= nodeEnd) {
                     return { node: node, offset: index - nodeStart };
                 }
             }
             return null;
         }
 
-
+        destroy() {
+            // Placeholder for future cleanup
+        }
     }
 
-    // ==================== 模块：UI 增强 ====================
+    // ==================== Module: UI Enhancer ====================
 
     class UIEnhancer {
         constructor() {
@@ -360,17 +363,38 @@
                 scrollBlockerEnabled: true
             };
             this.check = Utils.debounce(this._checkUI.bind(this), 500);
+            this.intervalId = null;
+            this.listenIntervalId = null;
+            this.isDestroyed = false;
         }
 
         init() {
             if (this.config.scrollBtn) this._injectScrollButton();
             this._injectScrollToggleButton();
 
-            // 定时检查 My Stuff，因为它是动态加载的
-            setInterval(() => {
+            // Periodically check My Stuff as it's dynamically loaded
+            this.intervalId = setInterval(() => {
+                if (!Utils.isContextValid()) {
+                    this.destroy();
+                    return;
+                }
                 this._hideMyStuff();
                 this._injectListenButtons();
             }, 1000);
+        }
+
+        destroy() {
+            if (this.isDestroyed) return;
+            this.isDestroyed = true;
+
+            if (this.intervalId) {
+                clearInterval(this.intervalId);
+                this.intervalId = null;
+            }
+            if (this.listenIntervalId) {
+                clearInterval(this.listenIntervalId);
+                this.listenIntervalId = null;
+            }
         }
 
         updateConfig(newConfig) {
@@ -399,7 +423,7 @@
             const container = indicator.closest('.side-nav-entry-container');
             if (!container) return;
 
-            // 检查是否已经增强过
+            // Check if already enhanced
             const prev = container.previousElementSibling;
             if (prev && prev.classList.contains('gemini-helper-toggle-btn')) return;
 
@@ -416,7 +440,7 @@
             btn.onclick = () => {
                 const isHidden = target.style.display === 'none';
                 target.style.display = isHidden ? '' : 'none';
-                btn.innerHTML = isHidden ? '<span>❌ 收起</span>' : '<span>👁️ My Stuff</span>';
+                btn.innerHTML = isHidden ? '<span>❌ Collapse</span>' : '<span>👁️ My Stuff</span>';
             };
 
             target.parentNode.insertBefore(btn, target);
@@ -449,7 +473,7 @@
                     window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
                 }
 
-                // 模拟 End 键
+                // Simulate End key
                 document.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', keyCode: 35, bubbles: true }));
             };
 
@@ -463,7 +487,7 @@
 
             const btn = document.createElement('div');
             btn.id = 'gemini-scroll-toggle-btn';
-            btn.title = '切换滚动拦截';
+            btn.title = 'Toggle Scroll Interception';
             // Lock icon for enabled (blocking scroll), Unlock for disabled
             btn.innerHTML = '🔒';
 
@@ -501,11 +525,11 @@
 
             if (enabled) {
                 btn.innerHTML = '🔒';
-                btn.title = '滚动拦截：开启（点击关闭）';
+                btn.title = 'Scroll Interception: ON (Click to OFF)';
                 btn.classList.remove('disabled');
             } else {
                 btn.innerHTML = '🔓';
-                btn.title = '滚动拦截：关闭（点击开启）';
+                btn.title = 'Scroll Interception: OFF (Click to ON)';
                 btn.classList.add('disabled');
             }
         }
@@ -515,13 +539,13 @@
         _injectListenButtons() {
             const actionBars = document.querySelectorAll('.message-actions, [data-test-id="message-actions-container"], .more-menu-button-container');
             actionBars.forEach(bar => {
-                // 如果父级已经在处理过的容器中，跳过，防止嵌套注入
+                // Skip nested injection
                 if (bar.parentElement && bar.parentElement.closest('[data-gemini-helper-processed]')) return;
 
-                // 使用属性标记法，更稳健
+                // Robust attribute marking
                 if (bar.hasAttribute('data-gemini-helper-processed')) return;
 
-                // 再次检查子元素，双重保险
+                // Double check sub-elements
                 if (bar.querySelector('.gemini-helper-listen-btn')) {
                     bar.setAttribute('data-gemini-helper-processed', 'true');
                     return;
@@ -530,7 +554,7 @@
                 const btn = document.createElement('button');
                 btn.className = 'gemini-helper-listen-btn';
                 btn.setAttribute('aria-label', 'Listen');
-                btn.title = '一键朗读';
+                btn.title = 'One-click Listen';
                 btn.innerHTML = `
                     <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                         <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" fill="currentColor"/>
@@ -543,39 +567,40 @@
                     this._triggerListen(bar);
                 };
 
-                // 插入逻辑：优先插在 QuillBot 之前，如果没有，则插在三个点之前
+                // Insertion logic: priority before QuillBot, then before three-dots
                 const quillbot = bar.querySelector(CONFIG.SELECTORS.QUILLBOT_BUTTON);
                 const threeDots = bar.querySelector(CONFIG.SELECTORS.THREE_DOTS_BUTTON);
 
                 if (quillbot) {
                     bar.insertBefore(btn, quillbot);
-                    console.log('[Gemini 助手] 已将朗读图标插入在 QuillBot 之前');
+                    console.log('[Gemini Helper] Listen icon inserted before QuillBot');
                 } else if (threeDots) {
                     bar.insertBefore(btn, threeDots);
                 } else {
                     bar.appendChild(btn);
                 }
 
-                // 标记已处理
+                // Mark processed
                 bar.setAttribute('data-gemini-helper-processed', 'true');
             });
         }
 
         async _triggerListen(actionBar) {
-            // 1. 找到该消息内部的三个点按钮
+            // 1. Find the three-dots button inside this message
             const threeDots = actionBar.querySelector(CONFIG.SELECTORS.THREE_DOTS_BUTTON);
             if (!threeDots) {
-                console.warn('[Gemini 助手] 未找到菜单按钮');
+                console.warn('[Gemini Helper] Menu button not found');
                 return;
             }
 
-            // 2. 点击展开菜单
+            // 2. Click to expand menu
             threeDots.click();
 
-            // 3. 等待菜单出现并点击朗读
-            // 菜单是全局生成的，所以我们要扫描整个 Body
+            // 3. Wait for menu and click Listen
+            // Menu is globally generated, scan the whole Body
             let attempts = 0;
-            const findAndClick = setInterval(() => {
+            if (this.listenIntervalId) clearInterval(this.listenIntervalId);
+            this.listenIntervalId = setInterval(() => {
                 attempts++;
                 let listenBtn = null;
                 for (const selector of CONFIG.SELECTORS.LISTEN_BUTTON) {
@@ -585,17 +610,19 @@
 
                 if (listenBtn) {
                     listenBtn.click();
-                    clearInterval(findAndClick);
-                    console.log('[Gemini 助手] 已触发朗读');
-                } else if (attempts > 20) { // 2秒超时
-                    clearInterval(findAndClick);
-                    console.warn('[Gemini 助手] 朗读按钮未出现或超时');
+                    clearInterval(this.listenIntervalId);
+                    this.listenIntervalId = null;
+                    console.log('[Gemini Helper] Listen triggered');
+                } else if (attempts > 20) { // 2s timeout
+                    clearInterval(this.listenIntervalId);
+                    this.listenIntervalId = null;
+                    console.warn('[Gemini Helper] Listen button did not appear/timeout');
                 }
             }, 100);
         }
     }
 
-    // ==================== 模块：Timeline UI (页面内目录) ====================
+    // ==================== Module: Timeline UI ====================
 
     class TimelineUI {
         constructor() {
@@ -604,9 +631,6 @@
             this.toggleBtn = null;
             this.isExpanded = false;
         }
-
-
-
         init() {
             // Hide Timeline Sidebar in Side Panel (Narrow Screen or Iframe)
             // We only want the floating timeline on the top-level main page.
@@ -623,7 +647,7 @@
             const header = document.createElement('div');
             header.className = 'timeline-header';
             header.innerHTML = `
-                <span>时间轴</span>
+                <span>Timeline</span>
                 <span style="font-size: 10px; opacity: 0.5;">▼</span>
             `;
             // Click header to collapse
@@ -641,7 +665,7 @@
             this.toggleBtn = document.createElement('div');
             this.toggleBtn.id = 'gemini-timeline-toggle';
             this.toggleBtn.innerHTML = '📅'; // Icon
-            this.toggleBtn.title = '显示时间轴';
+            this.toggleBtn.title = 'Show Timeline';
             this.toggleBtn.onclick = () => this.toggle();
             document.body.appendChild(this.toggleBtn);
 
@@ -654,6 +678,7 @@
         }
 
         _updateState() {
+            if (!this.container || !this.toggleBtn) return;
             if (this.isExpanded) {
                 this.container.style.opacity = '1';
                 this.container.style.transform = 'translateX(0)';
@@ -673,7 +698,11 @@
             this.list.innerHTML = '';
 
             if (items.length === 0) {
-                this.list.innerHTML = '<div class="timeline-entry" style="color:#aaa; cursor:default;">暂无对话</div>';
+                const emptyMsg = document.createElement('div');
+                emptyMsg.className = 'timeline-entry';
+                emptyMsg.style.cssText = 'color:#aaa; cursor:default;';
+                emptyMsg.textContent = 'No messages';
+                this.list.appendChild(emptyMsg);
                 return;
             }
 
@@ -685,10 +714,18 @@
                 const iconClass = isUser ? 'user-icon' : 'model-icon';
                 const iconChar = isUser ? 'U' : '✦';
 
-                el.innerHTML = `
-                    <span class="role-icon ${iconClass}">${iconChar}</span>
-                    <span class="text" title="${item.text}">${item.text}</span>
-                `;
+                // XSS Secure Implementation
+                const iconSpan = document.createElement('span');
+                iconSpan.className = `role-icon ${iconClass}`;
+                iconSpan.textContent = iconChar;
+
+                const textSpan = document.createElement('span');
+                textSpan.className = 'text';
+                textSpan.title = item.text;
+                textSpan.textContent = item.text;
+
+                el.appendChild(iconSpan);
+                el.appendChild(textSpan);
 
                 el.onclick = () => {
                     // Highlight
@@ -710,9 +747,14 @@
                 this.list.appendChild(el);
             });
         }
+
+        destroy() {
+            if (this.container) this.container.remove();
+            if (this.toggleBtn) this.toggleBtn.remove();
+        }
     }
 
-    // ==================== 模块：Timeline Scanner (目录扫描) ====================
+    // ==================== Module: Timeline Scanner ====================
 
     class TimelineScanner {
         constructor(ui) {
@@ -742,7 +784,8 @@
 
         _isDenied(text) {
             if (text.length < 2) return true;
-            return this.DENY_LIST.some(d => text.includes(d) && text.length < d.length + 10);
+            // Reject only if text is ALMOST EXACTLY the deny item (±5 chars tolerance)
+            return this.DENY_LIST.some(d => text.includes(d) && Math.abs(text.length - d.length) < 5);
         }
 
         // Helper: Find the nearest User Query associated with a Model Response
@@ -973,16 +1016,21 @@
                 });
             }
         }
+
+        destroy() {
+            // Placeholder for future cleanup
+        }
     }
 
-
-    // ==================== 模块：Title Monitor (标题持久化) ====================
+    // ==================== Module: Title Monitor ====================
 
     class TitleMonitor {
         constructor() {
             this.desiredTitle = '';
             this.observer = null;
             this.isEnforcing = false;
+            this.intervalId = null;
+            this.isDestroyed = false;
         }
 
         init() {
@@ -994,7 +1042,13 @@
             }
 
             // Periodic Heartbeat Check (Crucial for aggressive SPAs)
-            setInterval(() => this._enforce(), 2000);
+            this.intervalId = setInterval(() => {
+                if (!Utils.isContextValid()) {
+                    this.destroy();
+                    return;
+                }
+                this._enforce();
+            }, 2000);
 
             window.geminiTitleMonitor = this;
         }
@@ -1002,7 +1056,7 @@
         setDesiredTitle(title) {
             if (this.desiredTitle === title) return;
             this.desiredTitle = title;
-            console.log('[Gemini 助手] Target Title set to:', title);
+            console.log('[Gemini Helper] Target Title set to:', title);
             this._enforce();
         }
 
@@ -1019,10 +1073,26 @@
             document.title = this.desiredTitle;
             setTimeout(() => { this.isEnforcing = false; }, 0);
         }
+
+        destroy() {
+            if (this.isDestroyed) return;
+            this.isDestroyed = true;
+
+            if (this.observer) {
+                this.observer.disconnect();
+                this.observer = null;
+            }
+            if (this.intervalId) {
+                clearInterval(this.intervalId);
+                this.intervalId = null;
+            }
+            if (window.geminiTitleMonitor === this) {
+                window.geminiTitleMonitor = null;
+            }
+        }
     }
 
-
-    // ==================== 主控类：GeminiAssistant ====================
+    // ==================== Main Class: GeminiAssistant ====================
 
     class GeminiAssistant {
         constructor() {
@@ -1035,6 +1105,7 @@
             this.timelineScanner = new TimelineScanner(this.timelineUI);
 
             this.observer = null;
+            this.isDestroyed = false;
         }
 
         init() {
@@ -1048,23 +1119,47 @@
             this._initObserver();
             // this._initMessageListener(); // No longer needed for timeline
 
-            // 初次检查
+            // Initial check
             this.stateMonitor.check();
-            this.markdownPatcher.fix(); // 初始全量扫描
+            this.markdownPatcher.fix(); // Initial full scan
 
-            console.log('[Gemini 助手] 已初始化');
+            console.log('[Gemini Helper] Initialized');
+        }
+
+        destroy() {
+            if (this.isDestroyed) return;
+            this.isDestroyed = true;
+
+            if (this.observer) {
+                this.observer.disconnect();
+                this.observer = null;
+            }
+
+            this.uiEnhancer.destroy();
+            this.titleMonitor.destroy();
+            this.timelineUI.destroy();
+            this.stateMonitor.destroy();
+            this.markdownPatcher.destroy();
+            this.timelineScanner.destroy();
+
+            console.warn('[Gemini Helper] Extension context invalidated, stopped all listeners and timers.');
         }
 
         _initObserver() {
-            // 性能优化：优先监听 main 容器，如果找不到再退而求其次监听 body
+            // Performance optimization: prioritize 'main', fallback to 'body'
             const target = document.querySelector('main') || document.body;
 
             this.observer = new MutationObserver((mutations) => {
-                // 1. 状态监测
+                if (!Utils.isContextValid()) {
+                    this.destroy();
+                    return;
+                }
+
+                // 1. State Monitor
                 this.stateMonitor.check();
-                // 2. UI 增强
+                // 2. UI Enhancer
                 this.uiEnhancer.check();
-                // 3. Markdown 修复
+                // 3. Markdown Patcher
                 this.markdownPatcher.fix(mutations);
 
                 // 4. Timeline Scan
@@ -1084,17 +1179,19 @@
                 childList: true,
                 subtree: true,
                 attributes: true,
-                // 性能优化：仅监听可能影响 UI 布局和状态的属性
+                // Performance optimization: only listen to attributes affecting UI layout/state
                 attributeFilter: ['aria-label', 'class', 'style']
             });
-            console.log(`[Gemini 助手] 性能优化：已启动对 ${target.tagName} 的精细化监听`);
+            console.log(`[Gemini Helper] Performance optimized: fine-grained listening on ${target.tagName} started`);
         }
 
         _syncSettings() {
             if (!Utils.isContextValid()) return;
 
             chrome.storage.local.get([G_SETTINGS.SCROLL_ENABLED, G_SETTINGS.NOTIFY_ENABLED, G_SETTINGS.MY_STUFF_HIDE], (result) => {
-                // 通知 scroll-blocker
+                if (!Utils.isContextValid() || this.isDestroyed) return;
+
+                // Notify scroll-blocker
                 window.postMessage({
                     type: G_ACTIONS.MSG_SCROLL_TOGGLE,
                     enabled: result[G_SETTINGS.SCROLL_ENABLED] !== false
@@ -1122,7 +1219,7 @@
         }
     }
 
-    // ==================== 启动 ====================
+    // ==================== Initialization ====================
 
     const assistant = new GeminiAssistant();
     if (document.readyState === 'loading') {
