@@ -2,7 +2,7 @@
 
 > 为 Google Gemini 提供生成完成通知、滚动优化、侧边栏支持、**对话时间轴导航**等增强功能的 Chrome 扩展。
 
-![Version](https://img.shields.io/badge/version-1.8.0-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
+![Version](https://img.shields.io/badge/version-1.8.2-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
 
 ## 📋 目录
 
@@ -213,6 +213,13 @@ Gemini 的 DOM 结构复杂，滚动容器不一定是 `body`。我们采用**�
 - 🛡️ **逻辑优化**：改进时间轴扫描器的过滤逻辑，防止长文本误判；增强 `TimelineUI` 空值保护。
 - ⚡ **性能微调**：优化滚动容器查找算法 (`findScrollContainer`)，减少全页遍历开销。
 - 📝 **代码规范**：全代码库注释与日志完成英文国际化 (Localization)，并清理冗余代码。
+
+### v1.8.2 (2026-02-02)
+- 🧹 **架构重构**：引入 `G_CONSTANTS` 全局常量池，集中管理错误关键词与配置项，提升可维护性。
+- ⚡ **性能优化**：`MarkdownPatcher` 采用 `requestIdleCallback` 异步调度，消除长对话场景下的主线程阻塞。
+- 🎨 **样式隔离**：所有注入组件 ID 增加 `gemini-helper-` 前缀，彻底消除与宿主页面的 CSS 冲突风险。
+- 🐛 **回归修复**：恢复时间轴在窄屏/侧边栏 iframe 下的自动隐藏逻辑。
+- 🔇 **体验优化**：Context 失效警告降级为调试日志，减少误扰。
 
 ### v1.7.8 (2026-02-01)
 - 🛡️ **稳定性增强**：彻底修复 `Extension context invalidated` 导致的脚本崩溃。

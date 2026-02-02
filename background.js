@@ -64,11 +64,11 @@ chrome.webRequest.onCompleted.addListener(
             const duration = Date.now() - request.startTime;
             ongoingRequests.delete(details.requestId);
 
-            // 只有持续超过 2 秒的请求才可能是生成请求
+            // 只有持续超过阈值的请求才可能是生成请求
             // 且必须在 batchexecute 或 stream 路径下
             const isGenRequest = details.url.includes('batchexecute') || details.url.includes('StreamGenerate');
 
-            if (isGenRequest && duration > 2000) {
+            if (isGenRequest && duration > (G_CONSTANTS.GEN_DURATION_THRESHOLD || 1000)) {
                 console.log('[Gemini 助手] API 请求完成:', details.requestId, '耗时:', duration, 'ms');
 
                 // 获取标签页状态

@@ -5,7 +5,7 @@
 /* ==================== 底部固定按钮 (Bottom Fixed Buttons) ==================== */
 
 /* 一键到底按钮 */
-#gemini-scroll-bottom-btn {
+#gemini-helper-scroll-bottom-btn {
     position: fixed;
     bottom: 20px;
     right: 20px;
@@ -24,19 +24,19 @@
     opacity: 0.8;
 }
 
-#gemini-scroll-bottom-btn:hover {
+#gemini-helper-scroll-bottom-btn:hover {
     background-color: #e3e3e3;
     opacity: 1;
     transform: translateY(-2px);
     box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
 }
 
-#gemini-scroll-bottom-btn:active {
+#gemini-helper-scroll-bottom-btn:active {
     transform: scale(0.9);
 }
 
 /* 滚动拦截开关按钮 */
-#gemini-scroll-toggle-btn {
+#gemini-helper-scroll-toggle-btn {
     position: fixed;
     bottom: 78px;
     right: 20px;
@@ -56,24 +56,24 @@
     font-size: 20px;
 }
 
-#gemini-scroll-toggle-btn:hover {
+#gemini-helper-scroll-toggle-btn:hover {
     opacity: 1;
     transform: translateY(-2px);
     box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
 }
 
-#gemini-scroll-toggle-btn:active {
+#gemini-helper-scroll-toggle-btn:active {
     transform: scale(0.9);
 }
 
-#gemini-scroll-toggle-btn.disabled {
+#gemini-helper-scroll-toggle-btn.disabled {
     background-color: #dadce0;
     color: #5f6368;
 }
 
 /* ==================== 时间轴面板 (Timeline Sidebar) ==================== */
 
-#gemini-timeline-sidebar {
+#gemini-helper-timeline-sidebar {
     position: fixed;
     top: 100px;
     right: 20px;
@@ -91,7 +91,7 @@
     font-family: "Google Sans", "Segoe UI", sans-serif;
 }
 
-#gemini-timeline-sidebar.collapsed {
+#gemini-helper-timeline-sidebar.collapsed {
     transform: translateX(110%);
     opacity: 0;
     pointer-events: none;
@@ -184,7 +184,7 @@
 }
 
 /* Floating Toggle Button */
-#gemini-timeline-toggle {
+#gemini-helper-timeline-toggle {
     position: fixed;
     right: 20px;
     top: 100px;
@@ -204,7 +204,7 @@
     font-size: 22px;
 }
 
-#gemini-timeline-toggle:hover {
+#gemini-helper-timeline-toggle:hover {
     transform: scale(1.1);
     box-shadow: 0 6px 16px rgba(26, 115, 232, 0.4);
 }
@@ -232,11 +232,11 @@
 /* ==================== 响应式适配 (Responsive) ==================== */
 
 @media (max-width: 900px) {
-    #gemini-scroll-bottom-btn {
+    #gemini-helper-scroll-bottom-btn {
         bottom: 150px !important;
     }
 
-    #gemini-scroll-toggle-btn {
+    #gemini-helper-scroll-toggle-btn {
         bottom: 208px !important;
     }
 }
@@ -244,7 +244,7 @@
 /* ==================== 暗黑模式 (Dark Mode Support) ==================== */
 
 @media (prefers-color-scheme: dark) {
-    #gemini-timeline-sidebar {
+    #gemini-helper-timeline-sidebar {
         background: rgba(32, 33, 36, 0.96);
         border-color: #3c4043;
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
@@ -269,12 +269,12 @@
         border-left-color: #8ab4f8;
     }
 
-    #gemini-scroll-bottom-btn {
+    #gemini-helper-scroll-bottom-btn {
         background-color: #3c4043;
         color: #e8eaed;
     }
 
-    #gemini-scroll-bottom-btn:hover {
+    #gemini-helper-scroll-bottom-btn:hover {
         background-color: #4f5256;
     }
 

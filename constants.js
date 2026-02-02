@@ -23,7 +23,17 @@ const G_ACTIONS = {
     TIMELINE_UPDATE: 'GEMINI_TIMELINE_UPDATE' // 时间轴扫描更新 (Content -> SidePanel)
 };
 
+const G_CONSTANTS = {
+    TIMELINE_DENY_LIST: [
+        'Show thinking', 'Hide thinking', 'View other drafts', 'Regenerate',
+        '联网查询', 'Custom Gem', 'Python', 'Sources', 'Related content',
+        'google_logo', 'Show drafts'
+    ],
+    ERROR_KEYWORDS: ['网络错误', 'Network error', '重试', 'Retry', '出错', 'error', '失败', 'failed'],
+    GEN_DURATION_THRESHOLD: 1000 // ms
+};
+
 // 后台脚本环境判断 (Service Worker 不直接输出到全局)
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { G_SETTINGS, G_ACTIONS };
+    module.exports = { G_SETTINGS, G_ACTIONS, G_CONSTANTS };
 }

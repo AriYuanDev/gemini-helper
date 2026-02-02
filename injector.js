@@ -50,7 +50,7 @@
                 'button[aria-label="Listen"]'
             ]
         },
-        ERROR_KEYWORDS: ['网络错误', 'Network error', '重试', 'Retry', '出错', 'error', '失败', 'failed']
+        ERROR_KEYWORDS: G_CONSTANTS.ERROR_KEYWORDS || ['error', 'failed']
     };
 
     // ==================== Utilities ====================
@@ -255,7 +255,14 @@
                 });
             }
 
-            candidates.forEach(container => this._processContainer(container, parser));
+            candidates.forEach(container => {
+                // Performance optimization: use requestIdleCallback to avoid blocking main thread
+                if (window.requestIdleCallback) {
+                    window.requestIdleCallback(() => this._processContainer(container, parser), { timeout: 1000 });
+                } else {
+                    this._processContainer(container, parser);
+                }
+            });
         }
 
         _processContainer(container, parser) {
@@ -457,10 +464,10 @@
         // --- Scroll Button Logic ---
 
         _injectScrollButton() {
-            if (document.getElementById('gemini-scroll-bottom-btn')) return;
+            if (document.getElementById('gemini-helper-scroll-bottom-btn')) return;
 
             const btn = document.createElement('div');
-            btn.id = 'gemini-scroll-bottom-btn';
+            btn.id = 'gemini-helper-scroll-bottom-btn';
             btn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M11 4H13V16L18.5 10.5L19.92 11.92L12 19.84L4.08 11.92L5.5 10.5L11 16V4Z" /></svg>`;
 
             btn.onclick = (e) => {
@@ -483,10 +490,10 @@
         // --- Scroll Toggle Button Logic ---
 
         _injectScrollToggleButton() {
-            if (document.getElementById('gemini-scroll-toggle-btn')) return;
+            if (document.getElementById('gemini-helper-scroll-toggle-btn')) return;
 
             const btn = document.createElement('div');
-            btn.id = 'gemini-scroll-toggle-btn';
+            btn.id = 'gemini-helper-scroll-toggle-btn';
             btn.title = 'Toggle Scroll Interception';
             // Lock icon for enabled (blocking scroll), Unlock for disabled
             btn.innerHTML = '🔒';
@@ -520,7 +527,7 @@
         }
 
         _updateScrollToggleButton(enabled) {
-            const btn = document.getElementById('gemini-scroll-toggle-btn');
+            const btn = document.getElementById('gemini-helper-scroll-toggle-btn');
             if (!btn) return;
 
             if (enabled) {
@@ -636,11 +643,11 @@
             // We only want the floating timeline on the top-level main page.
             if (window.innerWidth < 600 || window.self !== window.top) return;
 
-            if (document.getElementById('gemini-timeline-sidebar')) return;
+            if (document.getElementById('gemini-helper-timeline-sidebar')) return;
 
             // Container
             this.container = document.createElement('div');
-            this.container.id = 'gemini-timeline-sidebar';
+            this.container.id = 'gemini-helper-timeline-sidebar';
             this.container.className = this.isExpanded ? '' : 'collapsed';
 
             // Header
@@ -663,7 +670,7 @@
 
             // Collapsed Toggle Button
             this.toggleBtn = document.createElement('div');
-            this.toggleBtn.id = 'gemini-timeline-toggle';
+            this.toggleBtn.id = 'gemini-helper-timeline-toggle';
             this.toggleBtn.innerHTML = '📅'; // Icon
             this.toggleBtn.title = 'Show Timeline';
             this.toggleBtn.onclick = () => this.toggle();
@@ -763,10 +770,7 @@
             this.items = []; // cache
 
             // Expanded Deny List
-            this.DENY_LIST = [
-                'Show thinking', 'Show drafts', 'Hide thinking', 'View other drafts', 'Regenerate',
-                '联网查询', 'Custom Gem', 'Python', 'Sources', 'Related content', 'google_logo'
-            ];
+            this.DENY_LIST = G_CONSTANTS.TIMELINE_DENY_LIST || [];
         }
 
         init() {
@@ -1142,7 +1146,8 @@
             this.markdownPatcher.destroy();
             this.timelineScanner.destroy();
 
-            console.warn('[Gemini Helper] Extension context invalidated, stopped all listeners and timers.');
+            // Downgraded to debug level to prevent unnecessary user concern
+            console.debug('[Gemini Helper] Extension context invalidated, stopped all listeners and timers.');
         }
 
         _initObserver() {
