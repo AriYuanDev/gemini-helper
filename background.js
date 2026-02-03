@@ -197,8 +197,7 @@ chrome.notifications.onClosed.addListener((notificationId) => {
 chrome.runtime.onInstalled.addListener(() => {
     chrome.storage.local.set({
         [G_SETTINGS.SCROLL_ENABLED]: true,
-        [G_SETTINGS.NOTIFY_ENABLED]: true,
-        [G_SETTINGS.MY_STUFF_HIDE]: true
+        [G_SETTINGS.NOTIFY_ENABLED]: true
     });
     console.log('[Gemini 助手] 扩展已安装，默认设置已初始化');
 });

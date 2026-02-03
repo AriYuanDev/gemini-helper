@@ -4,15 +4,13 @@
 
 const G_SETTINGS = {
     SCROLL_ENABLED: 'scrollBlockerEnabled',
-    NOTIFY_ENABLED: 'notificationEnabled',
-    MY_STUFF_HIDE: 'myStuffHideEnabled'
+    NOTIFY_ENABLED: 'notificationEnabled'
 };
 
 const G_ACTIONS = {
     // --- 跨组件通信 (Chrome Runtime Message) ---
     TOGGLE_SCROLL: 'toggleScroll',     // 切换滚动拦截开关 (Options -> Content)
     TOGGLE_NOTIFY: 'toggleNotification', // 切换通知开关 (Options -> Background)
-    TOGGLE_MY_STUFF: 'toggleMyStuffHide', // 切换 My Stuff 隐藏状态 (Options -> Content)
     SHOW_NOTIFY: 'showNotification',   // 请求显示通知 (Content -> Background)
     GET_STATUS: 'getStatus',           // 获取当前设置状态 (Options/Content -> Background)
 

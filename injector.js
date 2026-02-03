@@ -5,9 +5,8 @@
  * 1. Inject scroll interceptor script to MAIN world
  * 2. Monitor DOM changes to detect generation state
  * 3. Send notifications to Service Worker
- * 4. Hide My Stuff sidebar
- * 5. Fix Markdown rendering issues
- * 6. Dynamically manage and lock browser tab title (Conversation Subject)
+ * 4. Fix Markdown rendering issues
+ * 5. Dynamically manage and lock browser tab title (Conversation Subject)
  */
 
 (function () {
@@ -33,7 +32,6 @@
                 '.response-container',
                 'message-content'
             ],
-            MY_STUFF_ENTRY: '[data-test-id="my-stuff-side-nav-entry-button"]',
             SCROLL_CONTAINER_CANDIDATES: [
                 '[data-message-author-role]',
                 'message-content',
@@ -365,11 +363,9 @@
     class UIEnhancer {
         constructor() {
             this.config = {
-                myStuffHide: true,
                 scrollBtn: true,
                 scrollBlockerEnabled: true
             };
-            this.check = Utils.debounce(this._checkUI.bind(this), 500);
             this.intervalId = null;
             this.listenIntervalId = null;
             this.isDestroyed = false;
@@ -379,13 +375,12 @@
             if (this.config.scrollBtn) this._injectScrollButton();
             this._injectScrollToggleButton();
 
-            // Periodically check My Stuff as it's dynamically loaded
+            // Periodically inject Listen buttons as action bars are dynamically loaded
             this.intervalId = setInterval(() => {
                 if (!Utils.isContextValid()) {
                     this.destroy();
                     return;
                 }
-                this._hideMyStuff();
                 this._injectListenButtons();
             }, 1000);
         }
@@ -406,8 +401,6 @@
 
         updateConfig(newConfig) {
             Object.assign(this.config, newConfig);
-            if (!this.config.myStuffHide) this._restoreMyStuff();
-            else this._hideMyStuff();
 
             // Update scroll toggle button state
             if (newConfig.scrollBlockerEnabled !== undefined) {
@@ -415,51 +408,6 @@
             }
         }
 
-        _checkUI() {
-            if (this.config.myStuffHide) this._hideMyStuff();
-        }
-
-        // --- My Stuff Logic ---
-
-        _hideMyStuff() {
-            if (!this.config.myStuffHide) return;
-
-            const indicator = document.querySelector(CONFIG.SELECTORS.MY_STUFF_ENTRY);
-            if (!indicator) return;
-
-            const container = indicator.closest('.side-nav-entry-container');
-            if (!container) return;
-
-            // Check if already enhanced
-            const prev = container.previousElementSibling;
-            if (prev && prev.classList.contains('gemini-helper-toggle-btn')) return;
-
-            this._addToggleBtn(container);
-        }
-
-        _addToggleBtn(target) {
-            target.style.display = 'none';
-
-            const btn = document.createElement('div');
-            btn.className = 'gemini-helper-toggle-btn';
-            btn.innerHTML = '<span>👁️ My Stuff</span>';
-
-            btn.onclick = () => {
-                const isHidden = target.style.display === 'none';
-                target.style.display = isHidden ? '' : 'none';
-                btn.innerHTML = isHidden ? '<span>❌ Collapse</span>' : '<span>👁️ My Stuff</span>';
-            };
-
-            target.parentNode.insertBefore(btn, target);
-        }
-
-        _restoreMyStuff() {
-            document.querySelectorAll('.gemini-helper-toggle-btn').forEach(btn => {
-                const next = btn.nextElementSibling;
-                if (next) next.style.display = '';
-                btn.remove();
-            });
-        }
 
         // --- Scroll Button Logic ---
 
@@ -1121,7 +1069,6 @@
             this.timelineScanner.init();
 
             this._initObserver();
-            // this._initMessageListener(); // No longer needed for timeline
 
             // Initial check
             this.stateMonitor.check();
@@ -1162,12 +1109,10 @@
 
                 // 1. State Monitor
                 this.stateMonitor.check();
-                // 2. UI Enhancer
-                this.uiEnhancer.check();
-                // 3. Markdown Patcher
+                // 2. Markdown Patcher
                 this.markdownPatcher.fix(mutations);
 
-                // 4. Timeline Scan
+                // 3. Timeline Scan
                 let hasChildChange = false;
                 for (const m of mutations) {
                     if (m.type === 'childList') {
@@ -1193,7 +1138,7 @@
         _syncSettings() {
             if (!Utils.isContextValid()) return;
 
-            chrome.storage.local.get([G_SETTINGS.SCROLL_ENABLED, G_SETTINGS.NOTIFY_ENABLED, G_SETTINGS.MY_STUFF_HIDE], (result) => {
+            chrome.storage.local.get([G_SETTINGS.SCROLL_ENABLED, G_SETTINGS.NOTIFY_ENABLED], (result) => {
                 if (!Utils.isContextValid() || this.isDestroyed) return;
 
                 // Notify scroll-blocker
@@ -1201,10 +1146,6 @@
                     type: G_ACTIONS.MSG_SCROLL_TOGGLE,
                     enabled: result[G_SETTINGS.SCROLL_ENABLED] !== false
                 }, '*');
-
-                this.uiEnhancer.updateConfig({
-                    myStuffHide: result[G_SETTINGS.MY_STUFF_HIDE] !== false,
-                });
             });
         }
 
@@ -1213,10 +1154,6 @@
             chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 if (message.action === G_ACTIONS.TOGGLE_SCROLL) {
                     window.postMessage({ type: G_ACTIONS.MSG_SCROLL_TOGGLE, enabled: message.enabled }, '*');
-                    sendResponse({ success: true });
-                }
-                else if (message.action === G_ACTIONS.TOGGLE_MY_STUFF) {
-                    this.uiEnhancer.updateConfig({ myStuffHide: message.enabled });
                     sendResponse({ success: true });
                 }
                 return true;

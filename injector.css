@@ -209,26 +209,6 @@
     box-shadow: 0 6px 16px rgba(26, 115, 232, 0.4);
 }
 
-/* ==================== 常用组件 (Common Components) ==================== */
-
-.gemini-helper-toggle-btn {
-    cursor: pointer;
-    margin: 6px 12px;
-    padding: 8px 0;
-    font-size: 13px;
-    color: #444746;
-    background: transparent;
-    border-radius: 100px;
-    text-align: center;
-    user-select: none;
-    transition: background 0.2s;
-    font-family: "Google Sans", sans-serif;
-}
-
-.gemini-helper-toggle-btn:hover {
-    background: rgba(0, 0, 0, 0.06);
-}
-
 /* ==================== 响应式适配 (Responsive) ==================== */
 
 @media (max-width: 900px) {
@@ -276,14 +256,6 @@
 
     #gemini-helper-scroll-bottom-btn:hover {
         background-color: #4f5256;
-    }
-
-    .gemini-helper-toggle-btn {
-        color: #e8eaed;
-    }
-
-    .gemini-helper-toggle-btn:hover {
-        background: rgba(255, 255, 255, 0.1);
     }
 
     .gemini-helper-listen-btn svg {
