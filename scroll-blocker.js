@@ -55,10 +55,6 @@
     // User's manual scrolling (wheel, keyboard) doesn't call scrollIntoView/scrollTo APIs,
     // so blocking programmatic scrolling doesn't affect user's ability to scroll manually.
 
-    function initInteractionListeners() {
-        // No longer needed - we always block programmatic scrolling
-    }
-
     // ==================== 滚动拦截逻辑 ====================
 
     function shouldBlock() {
@@ -196,7 +192,6 @@
 
     function init() {
         overrideVisibilityAPI();
-        initInteractionListeners();
         overrideScrollMethods();
         overrideHistoryAPI();
         initMessaging();

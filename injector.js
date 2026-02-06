@@ -177,9 +177,11 @@
             if (this.state === 'idle' && isGenerating) {
                 this.state = 'generating';
                 console.log('[Gemini Helper] Generation started...');
+                Utils.sendMessage({ action: G_ACTIONS.GEN_STARTED });
             } else if (this.state === 'generating' && !isGenerating) {
                 this.state = 'idle';
                 console.log('[Gemini Helper] Generation finished');
+                Utils.sendMessage({ action: G_ACTIONS.GEN_FINISHED });
             }
         }
 
@@ -331,7 +333,6 @@
 
                         // Mark as processed to avoid redundant scans
                         this.processedNodes.add(span);
-                        this.processedNodes.add(container);
                     } catch (e) {
                         console.error('Gemini Helper: Range patch failed', e);
                     }
@@ -734,6 +735,38 @@
             return 'id-' + (hash >>> 0).toString(36);
         }
 
+        _getElementPath(el) {
+            const indices = [];
+            let curr = el;
+            const stopTags = new Set(['BODY', 'MAIN']);
+
+            while (curr && curr.parentElement && !stopTags.has(curr.tagName)) {
+                const parent = curr.parentElement;
+                const children = parent.children;
+                let idx = 0;
+                for (let i = 0; i < children.length; i++) {
+                    if (children[i] === curr) {
+                        idx = i;
+                        break;
+                    }
+                }
+                indices.push(idx);
+                curr = parent;
+            }
+
+            return indices.reverse().join('.');
+        }
+
+        _ensureStableId(el, text, prefix) {
+            if (el.id) return el.id;
+
+            const path = this._getElementPath(el);
+            const textHash = this._hash(text || '').replace(/^id-/, '');
+            const stableId = `${prefix}-${path}-${textHash}`;
+            el.id = stableId;
+            return stableId;
+        }
+
         _isDenied(text) {
             if (text.length < 2) return true;
             // Reject only if text is ALMOST EXACTLY the deny item (±5 chars tolerance)
@@ -742,10 +775,11 @@
 
         // Helper: Find the nearest User Query associated with a Model Response
         _findUserNeighbor(modelEl) {
+            const MAX_ANCESTOR_DEPTH = 12; // Maximum levels to traverse upward
             let curr = modelEl;
 
-            // Search up to 12 levels up
-            for (let i = 0; i < 12; i++) {
+            // Search up to MAX_ANCESTOR_DEPTH levels up
+            for (let i = 0; i < MAX_ANCESTOR_DEPTH; i++) {
                 if (!curr || curr.tagName === 'BODY' || curr.tagName === 'MAIN') break;
 
                 // 1. Check explicit Custom Tag Sibling pattern
@@ -852,7 +886,7 @@
                     // 1. Find potential User Query for this Model Response
                     const userNeighbor = this._findUserNeighbor(el);
                     if (userNeighbor) {
-                        const userId = this._hash('user-' + userNeighbor.text.substring(0, 30));
+                        const userId = this._ensureStableId(userNeighbor.element, userNeighbor.text, 'user');
 
                         // Assign ID if missing
                         if (!userNeighbor.element.id) userNeighbor.element.id = userId;
@@ -872,10 +906,7 @@
                     const text = el.innerText.trim().replace(/\s+/g, ' ');
                     if (this._isDenied(text)) return; // Skip noise
 
-                    const idBase = text.substring(0, 30);
-                    const stableId = this._hash(idBase);
-
-                    if (!el.id) el.id = stableId;
+                    const stableId = this._ensureStableId(el, text, 'model');
 
                     if (!seenIds.has(stableId)) {
                         specificItems.push({
@@ -898,7 +929,7 @@
                     const text = uq.innerText.trim().replace(/\s+/g, ' ');
                     if (text.length === 0 || this.DENY_LIST.includes(text)) return;
 
-                    const userId = this._hash('user-' + text.substring(0, 30));
+                    const userId = this._ensureStableId(uq, text, 'user');
 
                     if (!seenIds.has(userId)) {
                         if (!uq.id) uq.id = userId;
@@ -938,18 +969,18 @@
             }
 
             // --- Diff Check & Render ---
-            // Simplified dedupe logic (seenIds already handled most of it, but checking text duplicates is safe)
+            // Simplified dedupe logic (seenIds already handled most of it)
             const finalItems = [];
-            const finalSeenTexts = new Set();
+            const finalSeenIds = new Set();
 
             specificItems.forEach(item => {
                 // Remove 'element' ref before sending to UI to avoid circular structure issues (if sent via messaging) uses memory
                 const { element, ...cleanItem } = item;
 
-                if (finalSeenTexts.has(cleanItem.text)) return;
+                if (finalSeenIds.has(cleanItem.id)) return;
                 if (cleanItem.role === 'user' && cleanItem.text.length < 2) return;
 
-                finalSeenTexts.add(cleanItem.text);
+                finalSeenIds.add(cleanItem.id);
                 finalItems.push(cleanItem);
             });
 
@@ -1069,6 +1100,7 @@
             this.timelineScanner.init();
 
             this._initObserver();
+            this._initMessageListener();
 
             // Initial check
             this.stateMonitor.check();

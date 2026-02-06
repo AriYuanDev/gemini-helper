@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Gemini 助手",
-  "version": "1.8.3",
+  "version": "1.8.5",
   "description": "Gemini 增强工具：一键朗读 + 生成完成通知 + 滚动阻止 + 快速开关 + 侧边栏支持 + 时间轴",
   "author": "Gemini Helper",
   "permissions": [

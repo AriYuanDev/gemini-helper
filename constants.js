@@ -18,7 +18,11 @@ const G_ACTIONS = {
     MSG_SCROLL_TOGGLE: 'GEMINI_SCROLL_TOGGLE', // 通知 MAIN world 脚本切换拦截
 
     // --- 界面更新 ---
-    TIMELINE_UPDATE: 'GEMINI_TIMELINE_UPDATE' // 时间轴扫描更新 (Content -> SidePanel)
+    TIMELINE_UPDATE: 'GEMINI_TIMELINE_UPDATE', // 时间轴扫描更新 (Content -> SidePanel)
+
+    // --- 生成状态门禁 ---
+    GEN_STARTED: 'GEMINI_GEN_STARTED', // 生成开始 (Content -> Background)
+    GEN_FINISHED: 'GEMINI_GEN_FINISHED' // 生成结束 (Content -> Background)
 };
 
 const G_CONSTANTS = {
@@ -30,8 +34,3 @@ const G_CONSTANTS = {
     ERROR_KEYWORDS: ['网络错误', 'Network error', '重试', 'Retry', '出错', 'error', '失败', 'failed'],
     GEN_DURATION_THRESHOLD: 1000 // ms
 };
-
-// 后台脚本环境判断 (Service Worker 不直接输出到全局)
-if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { G_SETTINGS, G_ACTIONS, G_CONSTANTS };
-}
