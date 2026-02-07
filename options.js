@@ -41,7 +41,6 @@
     // 保存通知状态
     async function saveNotificationState(enabled) {
         await chrome.storage.local.set({ [G_SETTINGS.NOTIFY_ENABLED]: enabled });
-        await sendToGeminiTabs({ action: G_ACTIONS.TOGGLE_NOTIFY, enabled });
     }
 
     // 事件监听

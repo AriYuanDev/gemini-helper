@@ -28,8 +28,12 @@
 
     // ==================== Page Visibility API 拦截 ====================
 
-    function overrideVisibilityAPI() {
-        // 始终声称页面可见，防止后台甚至前台非激活时的资源节流
+    let visibilityOverrideEnabled = false;
+    let originalAddEventListener = null;
+
+    function enableVisibilityOverride() {
+        if (visibilityOverrideEnabled) return;
+
         Object.defineProperty(document, 'hidden', {
             configurable: true,
             get: () => false
@@ -40,7 +44,7 @@
             get: () => 'visible'
         });
 
-        const originalAddEventListener = EventTarget.prototype.addEventListener;
+        originalAddEventListener = originalAddEventListener || EventTarget.prototype.addEventListener;
         EventTarget.prototype.addEventListener = function (type, listener, options) {
             if (type === 'visibilitychange') {
                 debugLog('已拦截 visibilitychange 事件监听');
@@ -48,7 +52,30 @@
             return originalAddEventListener.call(this, type, listener, options);
         };
 
+        visibilityOverrideEnabled = true;
         console.log('[Gemini 助手] Page Visibility API 已覆盖');
+    }
+
+    function disableVisibilityOverride() {
+        if (!visibilityOverrideEnabled) return;
+
+        try {
+            if (Object.prototype.hasOwnProperty.call(document, 'hidden')) {
+                delete document.hidden;
+            }
+            if (Object.prototype.hasOwnProperty.call(document, 'visibilityState')) {
+                delete document.visibilityState;
+            }
+        } catch (e) {
+            debugLog('恢复 Visibility API 失败', e);
+        }
+
+        if (originalAddEventListener) {
+            EventTarget.prototype.addEventListener = originalAddEventListener;
+        }
+
+        visibilityOverrideEnabled = false;
+        console.log('[Gemini 助手] Page Visibility API 已恢复');
     }
 
     // Note: User interaction detection has been removed.
@@ -185,13 +212,18 @@
             if (event.source !== window) return;
             if (event.data?.type === G_ACTIONS.MSG_SCROLL_TOGGLE) {
                 State.blocked = event.data.enabled;
+                if (event.data.enabled) {
+                    enableVisibilityOverride();
+                } else {
+                    disableVisibilityOverride();
+                }
                 debugLog('滚动拦截状态更新:', State.blocked);
             }
         });
     }
 
     function init() {
-        overrideVisibilityAPI();
+        enableVisibilityOverride();
         overrideScrollMethods();
         overrideHistoryAPI();
         initMessaging();
