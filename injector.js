@@ -18,7 +18,6 @@
         SELECTORS: {
             STOP_BUTTON: [
                 'button[aria-label="Stop responding"]',
-                'button[aria-label="停止响应"]',
                 'button[aria-label="Stop response"]'
             ],
             ERROR_MSG: [
@@ -40,11 +39,10 @@
             ],
             ACTION_BAR: '.message-actions, [data-test-id="message-actions"], [data-test-id="message-actions-container"], [data-test-id="message-actions-buttons"], [role="toolbar"]',
             // If primary container not found, will try .more-menu-button-container internally
-            THREE_DOTS_BUTTON: 'button[data-test-id="more-menu-button"], button[aria-label*="more options"], button[aria-label*="更多选项"]',
+            THREE_DOTS_BUTTON: 'button[data-test-id="more-menu-button"], button[aria-label*="more options"]',
             QUILLBOT_BUTTON: 'button[aria-label*="QuillBot"], button[title*="QuillBot"], .quillbot-button',
             LISTEN_BUTTON: [
                 'button[aria-label="Text to speech"]',
-                'button[aria-label="收听"]',
                 'button[aria-label="Listen"]'
             ]
         },
@@ -634,7 +632,7 @@
             // Collapsed Toggle Button
             this.toggleBtn = document.createElement('div');
             this.toggleBtn.id = 'gemini-helper-timeline-toggle';
-            this.toggleBtn.innerHTML = '📅'; // Icon
+            this.toggleBtn.innerHTML = '🧭';
             this.toggleBtn.title = 'Show Timeline';
             this.toggleBtn.onclick = () => this.toggle();
             document.body.appendChild(this.toggleBtn);
@@ -983,7 +981,7 @@
         }
     }
 
-    const TAB_TITLE_IGNORE_LIST = ['Gemini', 'Gemini Advanced', 'Chats', 'New Chat', '对话', '新对话'];
+    const TAB_TITLE_IGNORE_LIST = ['Gemini', 'Gemini Advanced', 'Chats', 'New Chat'];
 
     function extractConversationTitleFromPage() {
         let titleEl = document.querySelector('h1, [data-test-id="conversation-title"], [data-testid="conversation-title"]');

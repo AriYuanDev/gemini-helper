@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Gemini 助手",
+  "name": "Gemini Helper",
   "version": "1.8.7",
-  "description": "Gemini 增强工具：一键朗读 + 生成完成通知 + 滚动阻止 + 快速开关 + 侧边栏支持 + 时间轴",
+  "description": "Gemini enhancements: quick read-aloud, completion alerts, scroll blocker, floating shortcuts, side panel, and timeline",
   "author": "Gemini Helper",
   "permissions": [
     "notifications",

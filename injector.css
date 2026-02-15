@@ -1,5 +1,5 @@
 /**
- * Gemini 助手 - 注入样式 (Centralized)
+ * Gemini Helper - injected styles (centralized)
  */
 
 /* ==================== Theme Tokens ==================== */
@@ -51,9 +51,9 @@ p[data-test-id="disclaimer"] {
     display: none !important;
 }
 
-/* ==================== 底部固定按钮 (Bottom Fixed Buttons) ==================== */
+/* ==================== Bottom fixed buttons ==================== */
 
-/* 一键到底按钮 */
+/* Scroll-to-bottom button */
 #gemini-helper-scroll-bottom-btn {
     position: fixed;
     bottom: 20px;
@@ -86,7 +86,7 @@ p[data-test-id="disclaimer"] {
     transform: scale(0.92);
 }
 
-/* 滚动拦截开关按钮 */
+/* Scroll-block toggle button */
 #gemini-helper-scroll-toggle-btn {
     position: fixed;
     bottom: 78px;
@@ -124,7 +124,7 @@ p[data-test-id="disclaimer"] {
     box-shadow: none;
 }
 
-/* ==================== 时间轴面板 (Timeline Sidebar) ==================== */
+/* ==================== Timeline sidebar ==================== */
 
 #gemini-helper-timeline-sidebar {
     position: fixed;
@@ -264,7 +264,7 @@ p[data-test-id="disclaimer"] {
     box-shadow: 0 6px 16px rgba(26, 115, 232, 0.4);
 }
 
-/* ==================== 响应式适配 (Responsive) ==================== */
+/* ==================== Responsive adjustments ==================== */
 
 @media (max-width: 900px) {
     #gemini-helper-scroll-bottom-btn {
@@ -276,16 +276,16 @@ p[data-test-id="disclaimer"] {
     }
 }
 
-/* ==================== 暗黑模式 (Dark Mode Support) ==================== */
+/* ==================== Dark mode support ==================== */
 
-/* ==================== 注入朗读按钮样式 (Listen Button) ==================== */
+/* ==================== Injected listen-button styles ==================== */
 
 .gemini-helper-listen-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 40px;
-    /* 恢复为 40px 以获得更饱满的点击区域 */
+    /* Keep at 40px for a fuller click target */
     height: 40px;
     min-width: 40px;
     border-radius: 50%;
@@ -313,7 +313,7 @@ p[data-test-id="disclaimer"] {
 
 .gemini-helper-listen-btn svg {
     width: 24px;
-    /* 标准 Material Icon 大小 */
+    /* Standard Material icon size */
     height: 24px;
     fill: currentColor;
     display: block;

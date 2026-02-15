@@ -1,20 +1,20 @@
 /**
- * Gemini 助手 - 滚动 API 拦截脚本
- * 
- * 注入到 MAIN world，阻止 Gemini 的自动滚动行为
+ * Gemini Helper - scroll API interceptor
+ *
+ * Injected into the MAIN world to block Gemini's programmatic auto-scroll
  */
 
 (function () {
     'use strict';
 
-    // ==================== 配置 ====================
+    // ==================== Config ====================
 
     const CONFIG = {
         ACTIVATION_DELAY: 2000,
         DEBUG: false  // Set to true for debugging
     };
 
-    // ==================== 状态管理 ====================
+    // ==================== State ====================
 
     const State = {
         blocked: true,
@@ -23,10 +23,10 @@
     };
 
     function debugLog(...args) {
-        if (CONFIG.DEBUG) console.log('[Gemini 助手]', ...args);
+        if (CONFIG.DEBUG) console.log('[Gemini Helper]', ...args);
     }
 
-    // ==================== Page Visibility API 拦截 ====================
+    // ==================== Page Visibility override ====================
 
     let visibilityOverrideEnabled = false;
     let originalAddEventListener = null;
@@ -47,13 +47,13 @@
         originalAddEventListener = originalAddEventListener || EventTarget.prototype.addEventListener;
         EventTarget.prototype.addEventListener = function (type, listener, options) {
             if (type === 'visibilitychange') {
-                debugLog('已拦截 visibilitychange 事件监听');
+                debugLog('Blocked visibilitychange listener');
             }
             return originalAddEventListener.call(this, type, listener, options);
         };
 
         visibilityOverrideEnabled = true;
-        console.log('[Gemini 助手] Page Visibility API 已覆盖');
+        console.log('[Gemini Helper] Page Visibility API overridden');
     }
 
     function disableVisibilityOverride() {
@@ -67,7 +67,7 @@
                 delete document.visibilityState;
             }
         } catch (e) {
-            debugLog('恢复 Visibility API 失败', e);
+            debugLog('Failed to restore Visibility API', e);
         }
 
         if (originalAddEventListener) {
@@ -75,14 +75,14 @@
         }
 
         visibilityOverrideEnabled = false;
-        console.log('[Gemini 助手] Page Visibility API 已恢复');
+        console.log('[Gemini Helper] Page Visibility API restored');
     }
 
     // Note: User interaction detection has been removed.
     // User's manual scrolling (wheel, keyboard) doesn't call scrollIntoView/scrollTo APIs,
     // so blocking programmatic scrolling doesn't affect user's ability to scroll manually.
 
-    // ==================== 滚动拦截逻辑 ====================
+    // ==================== Scroll interception ====================
 
     function shouldBlock() {
         // Always block programmatic scrolling when enabled and page is ready
@@ -93,7 +93,7 @@
     function createOverride(originalMethod, name, isElementMethod = false) {
         return function (...args) {
             if (shouldBlock()) {
-                debugLog(`已拦截 ${name}`);
+                debugLog(`Blocked ${name}`);
                 return;
             }
             return originalMethod.apply(this, args);
@@ -122,7 +122,7 @@
                 get: originalDescriptor.get,
                 set: function (value) {
                     if (shouldBlock()) {
-                        debugLog(`已拦截 scrollTop 赋值`, value);
+                        debugLog(`Blocked scrollTop set`, value);
                         return;
                     }
                     originalDescriptor.set.call(this, value);
@@ -138,7 +138,7 @@
                 get: scrollLeftDescriptor.get,
                 set: function (value) {
                     if (shouldBlock()) {
-                        debugLog(`已拦截 scrollLeft 赋值`, value);
+                        debugLog(`Blocked scrollLeft set`, value);
                         return;
                     }
                     scrollLeftDescriptor.set.call(this, value);
@@ -154,7 +154,7 @@
                 const newOpts = typeof options === 'object'
                     ? { ...options, preventScroll: true }
                     : { preventScroll: true };
-                debugLog('已拦截 focus 滚动', this);
+                debugLog('Blocked focus scroll', this);
                 return originalFocus.call(this, newOpts);
             }
             return originalFocus.call(this, options);
@@ -166,7 +166,7 @@
             const chatHistory = document.querySelector('#chat-history, .chat-history-scroll-container');
             if (chatHistory && chatHistory.style.scrollBehavior !== 'auto') {
                 chatHistory.style.scrollBehavior = 'auto';
-                debugLog('已禁用 CSS scroll-behavior');
+                debugLog('Disabled CSS scroll-behavior');
             }
         };
 
@@ -174,17 +174,17 @@
         setInterval(disableSmoothScroll, 1000);
     }
 
-    // ==================== SPA 导航处理 ====================
+    // ==================== SPA navigation handling ====================
 
     function onHistoryChange() {
         if (!State.pageReady) return;
-        debugLog('检测到导航，暂停拦截');
+        debugLog('Navigation detected, pause blocking');
         State.pageReady = false;
 
         if (State.tempScrollTimer) clearTimeout(State.tempScrollTimer);
         State.tempScrollTimer = setTimeout(() => {
             State.pageReady = true;
-            debugLog('滚动拦截恢复');
+            debugLog('Scroll blocking resumed');
         }, 2000);
     }
 
@@ -205,7 +205,7 @@
         window.addEventListener('popstate', onHistoryChange);
     }
 
-    // ==================== 通信与初始化 ====================
+    // ==================== Messaging & init ====================
 
     function initMessaging() {
         window.addEventListener('message', (event) => {
@@ -217,7 +217,7 @@
                 } else {
                     disableVisibilityOverride();
                 }
-                debugLog('滚动拦截状态更新:', State.blocked);
+                debugLog('Scroll blocking updated:', State.blocked);
             }
         });
     }
@@ -230,10 +230,10 @@
 
         setTimeout(() => {
             State.pageReady = true;
-            debugLog('滚动拦截系统启动完毕');
+            debugLog('Scroll blocker ready');
         }, CONFIG.ACTIVATION_DELAY);
 
-        console.log('[Gemini 助手] 滚动拦截脚本已加载');
+        console.log('[Gemini Helper] Scroll blocker loaded');
 
         // Expose state for debugging (only when DEBUG is enabled)
         if (CONFIG.DEBUG) {

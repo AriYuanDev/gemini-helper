@@ -1,5 +1,5 @@
 /**
- * Gemini 助手 - Options 脚本
+ * Gemini Helper - Options script
  */
 
 (function () {
@@ -8,21 +8,21 @@
     const scrollToggle = document.getElementById('scrollToggle');
     const notificationToggle = document.getElementById('notificationToggle');
 
-    // 加载状态
+    // Load state
     function loadState() {
         chrome.storage.local.get([G_SETTINGS.SCROLL_ENABLED, G_SETTINGS.NOTIFY_ENABLED], (result) => {
             if (scrollToggle) scrollToggle.checked = result[G_SETTINGS.SCROLL_ENABLED] !== false;
             if (notificationToggle) notificationToggle.checked = result[G_SETTINGS.NOTIFY_ENABLED] !== false;
         });
 
-        // 动态设置版本号
+        // Dynamically set version label
         const versionEl = document.getElementById('version-display');
         if (versionEl) {
             versionEl.textContent = `Version ${chrome.runtime.getManifest().version}`;
         }
     }
 
-    // 发送消息到所有 Gemini 标签页
+    // Broadcast message to all Gemini tabs
     async function sendToGeminiTabs(message) {
         const tabs = await chrome.tabs.query({ url: 'https://gemini.google.com/*' });
         for (const tab of tabs) {
@@ -32,21 +32,21 @@
         }
     }
 
-    // 保存滚动拦截状态
+    // Persist scroll-blocker state
     async function saveScrollState(enabled) {
         await chrome.storage.local.set({ [G_SETTINGS.SCROLL_ENABLED]: enabled });
         await sendToGeminiTabs({ action: G_ACTIONS.TOGGLE_SCROLL, enabled });
     }
 
-    // 保存通知状态
+    // Persist notification state
     async function saveNotificationState(enabled) {
         await chrome.storage.local.set({ [G_SETTINGS.NOTIFY_ENABLED]: enabled });
     }
 
-    // 事件监听
+    // Event listeners
     if (scrollToggle) scrollToggle.addEventListener('change', (e) => saveScrollState(e.target.checked));
     if (notificationToggle) notificationToggle.addEventListener('change', (e) => saveNotificationState(e.target.checked));
 
-    // 初始化
+    // Init
     loadState();
 })();
