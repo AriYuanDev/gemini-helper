@@ -38,7 +38,7 @@
                 '.model-response-text',
                 'user-query'
             ],
-            ACTION_BAR: '.message-actions, [data-test-id="message-actions-container"]',
+            ACTION_BAR: '.message-actions, [data-test-id="message-actions"], [data-test-id="message-actions-container"], [data-test-id="message-actions-buttons"], [role="toolbar"]',
             // If primary container not found, will try .more-menu-button-container internally
             THREE_DOTS_BUTTON: 'button[data-test-id="more-menu-button"], button[aria-label*="more options"], button[aria-label*="更多选项"]',
             QUILLBOT_BUTTON: 'button[aria-label*="QuillBot"], button[title*="QuillBot"], .quillbot-button',
@@ -375,6 +375,7 @@
         init() {
             if (this.config.scrollBtn) this._injectScrollButton();
             this._injectScrollToggleButton();
+            this._hideDisclaimers();
 
             // Periodically inject Listen buttons as action bars are dynamically loaded
             this.intervalId = setInterval(() => {
@@ -383,6 +384,7 @@
                     return;
                 }
                 this._injectListenButtons();
+                this._hideDisclaimers();
             }, 1000);
         }
 
@@ -493,7 +495,7 @@
         // --- Listen Button Injection Logic ---
 
         _injectListenButtons() {
-            const actionBars = document.querySelectorAll('.message-actions, [data-test-id="message-actions-container"], .more-menu-button-container');
+            const actionBars = document.querySelectorAll('.message-actions, [data-test-id="message-actions"], [data-test-id="message-actions-container"], [data-test-id="message-actions-buttons"], .more-menu-button-container, [role="toolbar"]');
             actionBars.forEach(bar => {
                 // Skip nested injection
                 if (bar.parentElement && bar.parentElement.closest('[data-gemini-helper-processed]')) return;
@@ -575,6 +577,18 @@
                     console.warn('[Gemini Helper] Listen button did not appear/timeout');
                 }
             }, 100);
+        }
+
+        // --- Gemini Disclaimer Cleanup ---
+
+        _hideDisclaimers() {
+            const disclaimers = document.querySelectorAll('[data-test-id="disclaimer"]');
+            disclaimers.forEach((el) => {
+                if (!el) return;
+                if (el.getAttribute('data-gemini-helper-hidden') === 'true') return;
+                el.setAttribute('data-gemini-helper-hidden', 'true');
+                el.style.setProperty('display', 'none', 'important');
+            });
         }
     }
 
@@ -1212,6 +1226,7 @@
                 return true;
             });
         }
+
     }
 
     // ==================== Initialization ====================

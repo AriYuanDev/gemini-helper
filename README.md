@@ -2,7 +2,7 @@
 
 > 为 Google Gemini 提供生成完成通知、滚动优化、侧边栏支持、**对话时间轴导航**等增强功能的 Chrome 扩展。
 
-![Version](https://img.shields.io/badge/version-1.8.6-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
+![Version](https://img.shields.io/badge/version-1.8.7-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
 
 ## 📋 目录
 
@@ -198,6 +198,11 @@ Gemini 的 DOM 结构复杂，滚动容器不一定是 `body`。我们采用**�
 - 🛠️ **稳健性增强**：全代码库检索并清理残留的 `MY_STUFF` 引用，修复了可能导致的运行时 TypeError。
 
 ### v1.8.7 (2026-02-15)
+- 🎨 **全局 UI 焕新**：Options、Side Panel、注入式浮动按钮/时间轴统一采用玻璃拟态+夜间渐变配色，自动适配 `prefers-color-scheme`。
+- 🧭 **侧边栏体验更顺滑**：刷新按钮支持模糊面板 + 动效，Iframe 背景与主题同步，暗色模式观感显著提升。
+- 🔕 **免责声明屏蔽**：自动移除页面上 “Gemini is AI and can make mistakes.” 文案，保持界面简洁。
+- 🛡️ **UI 安全性**：新增 `data-gemini-helper-hidden` 标记与 CSS 覆盖，确保 DOM 更新后免责声明不会回弹。
+- 🔊 **朗读按钮回归**：适配 Gemini 新的消息工具栏结构，喇叭图标在所有布局下稳定注入。
 - 🏷️ **会话标题即刻同步**：Chrome 标签页现在优先采集 Gemini 顶部的会话标题 (`data-test-id="conversation-title"`)，固定标签和“便签”视图会第一时间显示真实会话名。
 - 🧠 **标题兜底更可靠**：当页面暂时无标题可读时，仍会回退到第一条用户提问，避免标签显示为空。
 
