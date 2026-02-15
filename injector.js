@@ -812,43 +812,7 @@
         }
 
         _updateDocumentTitle(items) {
-            let newTitle = '';
-
-            // Strategy 1: Explicit Conversation Title Element (Priority)
-            let titleEl = document.querySelector('h1, [data-test-id="conversation-title"], [data-testid="conversation-title"]');
-
-            // 1.2 Broad search: look for any element that might be a title in the header
-            if (!titleEl) {
-                // Search for buttons/divs in the top bar (header area)
-                const candidates = Array.from(document.querySelectorAll('header button, header [role="button"], .top-bar button'));
-                const topCandidates = candidates.filter(el => {
-                    const rect = el.getBoundingClientRect();
-                    return rect.top < 100 && rect.height > 20 && el.innerText.trim().length > 2;
-                });
-
-                if (topCandidates.length > 0) {
-                    titleEl = topCandidates.reduce((prev, curr) =>
-                        curr.innerText.length > prev.innerText.length ? curr : prev
-                    );
-                }
-            }
-
-            // 1.3 Super Fallback: Search for anything that looks like the title in the upper part of the screen
-            if (!titleEl) {
-                const h2s = Array.from(document.querySelectorAll('h2, h3'));
-                titleEl = h2s.find(el => {
-                    const rect = el.getBoundingClientRect();
-                    return rect.top < 150 && rect.left > 100; // Likely center/left-center top
-                });
-            }
-
-            if (titleEl && titleEl.offsetHeight > 0) {
-                const text = titleEl.innerText.trim().split('\n')[0].trim(); // Take first line
-                const ignoreList = ['Gemini', 'Gemini Advanced', 'Chats', 'New Chat', '对话', '新对话'];
-                if (text.length > 1 && !ignoreList.includes(text)) {
-                    newTitle = text;
-                }
-            }
+            let newTitle = extractConversationTitleFromPage();
 
             // Strategy 2: Fallback to First User Query
             if (!newTitle) {
@@ -1005,11 +969,50 @@
         }
     }
 
+    const TAB_TITLE_IGNORE_LIST = ['Gemini', 'Gemini Advanced', 'Chats', 'New Chat', '对话', '新对话'];
+
+    function extractConversationTitleFromPage() {
+        let titleEl = document.querySelector('h1, [data-test-id="conversation-title"], [data-testid="conversation-title"]');
+
+        if (!titleEl) {
+            const candidates = Array.from(document.querySelectorAll('header button, header [role="button"], .top-bar button'));
+            const topCandidates = candidates.filter(el => {
+                const rect = el.getBoundingClientRect();
+                return rect.top < 100 && rect.height > 20 && el.innerText.trim().length > 2;
+            });
+
+            if (topCandidates.length > 0) {
+                titleEl = topCandidates.reduce((prev, curr) =>
+                    curr.innerText.length > prev.innerText.length ? curr : prev
+                );
+            }
+        }
+
+        if (!titleEl) {
+            const h2s = Array.from(document.querySelectorAll('h2, h3'));
+            titleEl = h2s.find(el => {
+                const rect = el.getBoundingClientRect();
+                return rect.top < 150 && rect.left > 100;
+            });
+        }
+
+        if (titleEl && titleEl.offsetHeight > 0) {
+            const text = titleEl.innerText.trim().split('\n')[0].trim();
+            if (text.length > 1 && !TAB_TITLE_IGNORE_LIST.includes(text)) {
+                return text;
+            }
+        }
+
+        return '';
+    }
+
     // ==================== Module: Title Monitor ====================
 
     class TitleMonitor {
         constructor() {
-            this.desiredTitle = '';
+            this.domPreferredTitle = '';
+            this.fallbackTitle = '';
+            this.lastAppliedTitle = '';
             this.observer = null;
             this.isEnforcing = false;
             this.intervalId = null;
@@ -1024,6 +1027,8 @@
                 this.observer.observe(titleElement, { childList: true });
             }
 
+            this._syncDomTitle();
+
             // Periodic Heartbeat Check (Crucial for aggressive SPAs)
             this.intervalId = setInterval(() => {
                 if (!Utils.isContextValid()) {
@@ -1037,9 +1042,11 @@
         }
 
         setDesiredTitle(title) {
-            if (this.desiredTitle === title) return;
-            this.desiredTitle = title;
-            console.log('[Gemini Helper] Target Title set to:', title);
+            const normalized = (title || '').trim();
+            if (!normalized) return;
+            if (this.fallbackTitle === normalized) return;
+            this.fallbackTitle = normalized;
+            console.log('[Gemini Helper] Fallback Title set to:', normalized);
             this._enforce();
         }
 
@@ -1048,12 +1055,26 @@
             this._enforce();
         }
 
+        _syncDomTitle() {
+            const domTitle = extractConversationTitleFromPage();
+            if (domTitle && domTitle !== this.domPreferredTitle) {
+                this.domPreferredTitle = domTitle;
+                console.log('[Gemini Helper] Conversation Title detected:', domTitle);
+            } else if (!domTitle && this.domPreferredTitle) {
+                this.domPreferredTitle = '';
+            }
+        }
+
         _enforce() {
-            if (!this.desiredTitle) return;
-            if (document.title === this.desiredTitle) return;
+            this._syncDomTitle();
+
+            const targetTitle = this.domPreferredTitle || this.fallbackTitle;
+            if (!targetTitle) return;
+            if (document.title === targetTitle) return;
 
             this.isEnforcing = true;
-            document.title = this.desiredTitle;
+            document.title = targetTitle;
+            this.lastAppliedTitle = targetTitle;
             setTimeout(() => { this.isEnforcing = false; }, 0);
         }
 
