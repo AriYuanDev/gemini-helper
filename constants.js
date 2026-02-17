@@ -29,7 +29,8 @@ const G_CONSTANTS = {
     TIMELINE_DENY_LIST: [
         'Show thinking', 'Hide thinking', 'View other drafts', 'Regenerate',
         'Online search', 'Custom Gem', 'Python', 'Sources', 'Related content',
-        'google_logo', 'Show drafts'
+        'google_logo', 'Show drafts',
+        'Gemini said', 'You said', 'Model said'
     ],
     ERROR_KEYWORDS: ['Network error', 'Retry', 'error', 'failed'],
     GEN_DURATION_THRESHOLD: 1000 // ms

@@ -798,7 +798,7 @@
                 if (curr.previousElementSibling && curr.previousElementSibling.tagName === 'USER-QUERY') {
                     const uq = curr.previousElementSibling;
                     const rawText = uq.innerText.trim().replace(/\s+/g, ' ');
-                    if (rawText.length > 0 && !this.DENY_LIST.includes(rawText)) {
+                    if (!this._isDenied(rawText)) {
                         return { element: uq, text: rawText };
                     }
                 }
@@ -808,7 +808,7 @@
                 let siblingsChecked = 0;
                 while (prev && siblingsChecked < 5) {
                     const candidateText = prev.innerText.trim().replace(/\s+/g, ' ');
-                    const isInvalid = candidateText.length < 2 || this.DENY_LIST.some(d => candidateText.includes(d));
+                    const isInvalid = this._isDenied(candidateText);
 
                     if (!isInvalid) {
                         return { element: prev, text: candidateText };
@@ -903,7 +903,7 @@
                 // meaningful ones that might have been missed (e.g. if Model Response was totally hidden)
                 allUserQueries.forEach(uq => {
                     const text = uq.innerText.trim().replace(/\s+/g, ' ');
-                    if (text.length === 0 || this.DENY_LIST.includes(text)) return;
+                    if (this._isDenied(text)) return;
 
                     const userId = this._ensureStableId(uq, text, 'user');
 
