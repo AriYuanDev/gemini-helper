@@ -2,7 +2,7 @@
 
 > Chrome extension that supercharges Google Gemini with completion notifications, scroll control, a floating timeline, side-panel shortcuts, and other productivity boosts.
 
-![Version](https://img.shields.io/badge/version-1.8.7-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
+![Version](https://img.shields.io/badge/version-1.9.0-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
 
 ## 📋 Table of Contents
 
@@ -35,7 +35,8 @@
 | ⚡ **Maximum Performance** | Blocks only programmatic scrolling, keeping manual wheel/keyboard input untouched. |
 | 📝 **Markdown Repair** | Bundles `markdown-it` to fix `**bold**` rendering during streaming output and smart quotes. |
 | ⚙️ **Per-feature Settings** | The Options page lets you toggle each module independently. |
-| 🏷️ **Dynamic Tab Titles** | Locks the real `[data-test-id="conversation-title"]` into the browser tab so it never resets to “Chats.” |
+| 🧠 **Default Mode Picker** | Automatically switches Gemini to your preferred mode (Fast / Thinking / Pro) on every page load and SPA navigation. |
+| 🏷️ **Dynamic Tab Titles** | Locks the real `[data-test-id=”conversation-title”]` into the browser tab so it never resets to “Chats.” |
 
 ---
 
@@ -71,6 +72,7 @@ Install the extension and open [gemini.google.com](https://gemini.google.com); e
 Right-click the extension icon → **Options**:
 - **Block automatic scrolling**: toggles the scroll interceptor. Turning it off restores native visibility behavior to save power.
 - **Completion notifications**: toggles desktop alerts triggered only after real completions. The preference writes to storage immediately; refresh Gemini tabs for instant effect if needed.
+- **Default mode**: choose Off / Fast / Thinking / Pro. When set, the extension auto-selects that mode on every page load and when navigating between Gems.
 
 ---
 
@@ -141,6 +143,11 @@ Host permissions: `https://gemini.google.com/*`, `*://alkalimakersuite-pa.client
 ---
 
 ## Changelog
+
+### v1.9.0 (2026-02-20)
+- 🧠 Added default mode picker: auto-select Fast / Thinking / Pro on page load and SPA navigation.
+- ⚙️ New "Default mode" dropdown in the Options page.
+- 🔄 ModeSwitcher watches URL changes for seamless Gem switching.
 
 ### v1.8.7 (2026-02-07)
 - 🎨 Unified glassmorphism styling across Options, Side Panel, floating buttons, and timeline with automatic theme sync.

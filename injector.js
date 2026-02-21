@@ -1108,6 +1108,98 @@
         }
     }
 
+    // ==================== Module: Mode Switcher ====================
+
+    class ModeSwitcher {
+        constructor() {
+            this.targetMode = null; // null = disabled, 'thinking' | 'pro' | 'fast'
+            this.applied = false;
+            this.maxRetries = 20;
+            this.retryInterval = 500;
+            this.lastUrl = location.href;
+            this._urlCheckInterval = null;
+        }
+
+        init() {
+            if (!Utils.isContextValid()) return;
+            chrome.storage.local.get([G_SETTINGS.DEFAULT_MODE], (result) => {
+                this.targetMode = result[G_SETTINGS.DEFAULT_MODE] || null;
+                if (this.targetMode && this.targetMode !== 'disabled') {
+                    this._waitAndSwitch(0);
+                    this._watchNavigation();
+                }
+            });
+
+            // Listen for storage changes so user doesn't need to reload
+            chrome.storage.onChanged.addListener((changes) => {
+                if (changes[G_SETTINGS.DEFAULT_MODE]) {
+                    this.targetMode = changes[G_SETTINGS.DEFAULT_MODE].newValue || null;
+                }
+            });
+        }
+
+        _watchNavigation() {
+            // SPA navigation detection via URL polling
+            this._urlCheckInterval = setInterval(() => {
+                if (location.href !== this.lastUrl) {
+                    this.lastUrl = location.href;
+                    this.applied = false;
+                    if (this.targetMode && this.targetMode !== 'disabled') {
+                        // Small delay to let the new page render the mode picker
+                        setTimeout(() => this._waitAndSwitch(0), 1000);
+                    }
+                }
+            }, 500);
+        }
+
+        _waitAndSwitch(attempt) {
+            if (this.applied || attempt >= this.maxRetries) return;
+
+            var btn = document.querySelector('[data-test-id="bard-mode-menu-button"]');
+            if (!btn) {
+                setTimeout(() => this._waitAndSwitch(attempt + 1), this.retryInterval);
+                return;
+            }
+
+            // Check if already on the target mode
+            var currentText = (btn.textContent || '').trim().toLowerCase();
+            if (currentText.includes(this.targetMode)) {
+                this.applied = true;
+                console.log('[Gemini Helper] Mode already set to:', this.targetMode);
+                return;
+            }
+
+            // Click to open menu
+            btn.click();
+            this._selectMode(0);
+        }
+
+        _selectMode(attempt) {
+            var testId = 'bard-mode-option-' + this.targetMode;
+            var option = document.querySelector('[data-test-id="' + testId + '"]');
+            if (option) {
+                option.click();
+                this.applied = true;
+                console.log('[Gemini Helper] Mode switched to:', this.targetMode);
+            } else if (attempt < 10) {
+                // Menu items may not be rendered yet, retry
+                setTimeout(() => this._selectMode(attempt + 1), 200);
+            } else {
+                // Give up, close menu
+                document.body.click();
+                console.warn('[Gemini Helper] Mode option not found:', testId);
+            }
+        }
+
+        destroy() {
+            this.applied = true;
+            if (this._urlCheckInterval) {
+                clearInterval(this._urlCheckInterval);
+                this._urlCheckInterval = null;
+            }
+        }
+    }
+
     // ==================== Main Class: GeminiAssistant ====================
 
     class GeminiAssistant {
@@ -1116,6 +1208,7 @@
             this.markdownPatcher = new MarkdownPatcher();
             this.uiEnhancer = new UIEnhancer();
             this.titleMonitor = new TitleMonitor();
+            this.modeSwitcher = new ModeSwitcher();
 
             this.timelineUI = new TimelineUI();
             this.timelineScanner = new TimelineScanner(this.timelineUI);
@@ -1128,6 +1221,7 @@
             this._syncSettings();
             this.uiEnhancer.init();
             this.titleMonitor.init();
+            this.modeSwitcher.init();
 
             this.timelineUI.init();
             this.timelineScanner.init();
@@ -1153,6 +1247,7 @@
 
             this.uiEnhancer.destroy();
             this.titleMonitor.destroy();
+            this.modeSwitcher.destroy();
             this.timelineUI.destroy();
             this.stateMonitor.destroy();
             this.markdownPatcher.destroy();

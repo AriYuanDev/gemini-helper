@@ -218,6 +218,24 @@
             text-align: center;
         }
 
+        .mode-select {
+            padding: 8px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--gh-panel-border);
+            background: var(--gh-panel-bg);
+            color: var(--gh-text-default);
+            font-size: 14px;
+            font-family: inherit;
+            cursor: pointer;
+            outline: none;
+            min-width: 110px;
+        }
+
+        .mode-select:focus {
+            border-color: var(--gh-accent);
+            box-shadow: 0 0 0 2px var(--gh-accent-soft);
+        }
+
         @media (max-width: 560px) {
             body {
                 padding: 16px;
@@ -277,6 +295,22 @@
                     <input type="checkbox" id="notificationToggle">
                     <span class="toggle-slider"></span>
                 </label>
+            </article>
+
+            <article class="feature">
+                <div class="feature-info">
+                    <div class="feature-icon" aria-hidden="true">🧠</div>
+                    <div class="feature-copy">
+                        <p class="feature-label">Default mode</p>
+                        <p class="feature-desc">Automatically switch to your preferred mode when opening Gemini.</p>
+                    </div>
+                </div>
+                <select id="defaultModeSelect" class="mode-select" aria-label="Default mode">
+                    <option value="disabled">Off</option>
+                    <option value="fast">Fast</option>
+                    <option value="thinking">Thinking</option>
+                    <option value="pro">Pro</option>
+                </select>
             </article>
         </section>
 

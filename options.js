@@ -7,12 +7,14 @@
 
     const scrollToggle = document.getElementById('scrollToggle');
     const notificationToggle = document.getElementById('notificationToggle');
+    const defaultModeSelect = document.getElementById('defaultModeSelect');
 
     // Load state
     function loadState() {
-        chrome.storage.local.get([G_SETTINGS.SCROLL_ENABLED, G_SETTINGS.NOTIFY_ENABLED], (result) => {
+        chrome.storage.local.get([G_SETTINGS.SCROLL_ENABLED, G_SETTINGS.NOTIFY_ENABLED, G_SETTINGS.DEFAULT_MODE], (result) => {
             if (scrollToggle) scrollToggle.checked = result[G_SETTINGS.SCROLL_ENABLED] !== false;
             if (notificationToggle) notificationToggle.checked = result[G_SETTINGS.NOTIFY_ENABLED] !== false;
+            if (defaultModeSelect) defaultModeSelect.value = result[G_SETTINGS.DEFAULT_MODE] || 'disabled';
         });
 
         // Dynamically set version label
@@ -46,6 +48,9 @@
     // Event listeners
     if (scrollToggle) scrollToggle.addEventListener('change', (e) => saveScrollState(e.target.checked));
     if (notificationToggle) notificationToggle.addEventListener('change', (e) => saveNotificationState(e.target.checked));
+    if (defaultModeSelect) defaultModeSelect.addEventListener('change', (e) => {
+        chrome.storage.local.set({ [G_SETTINGS.DEFAULT_MODE]: e.target.value });
+    });
 
     // Init
     loadState();

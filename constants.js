@@ -4,7 +4,8 @@
 
 const G_SETTINGS = {
     SCROLL_ENABLED: 'scrollBlockerEnabled',
-    NOTIFY_ENABLED: 'notificationEnabled'
+    NOTIFY_ENABLED: 'notificationEnabled',
+    DEFAULT_MODE: 'defaultMode'
 };
 
 const G_ACTIONS = {

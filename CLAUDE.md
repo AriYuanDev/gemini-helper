@@ -27,6 +27,7 @@ Five internal modules, all in one file:
 | `UIEnhancer` | Injects scroll-to-bottom button, scroll lock toggle, TTS listen buttons; hides disclaimer |
 | `TimelineUI` | Floating panel listing all prompts/responses with jump-to-message navigation |
 | `TabTitleManager` | Syncs browser tab title to conversation subject |
+| `ModeSwitcher` | Auto-selects preferred Gemini mode (Fast/Thinking/Pro) on page load and SPA navigation |
 
 ### scroll-blocker.js — Content Script (MAIN World, `document_start`)
 - Intercepts all programmatic scroll APIs (`scrollTo`, `scrollIntoView`, `scrollTop` setter, `focus`, etc.)
@@ -35,7 +36,7 @@ Five internal modules, all in one file:
 - Toggled via `window.postMessage` with action `MSG_SCROLL_TOGGLE`
 
 ### constants.js — Shared by all contexts
-- `G_SETTINGS` — storage keys (`scrollBlockerEnabled`, `notificationEnabled`)
+- `G_SETTINGS` — storage keys (`scrollBlockerEnabled`, `notificationEnabled`, `defaultMode`)
 - `G_ACTIONS` — all message action strings
 - `G_CONSTANTS` — timeline deny list, error keywords, generation duration threshold
 
@@ -58,7 +59,7 @@ background.js        Service worker
 injector.js          Content script (Isolated world) — all UI modules
 scroll-blocker.js    Content script (MAIN world) — scroll/visibility interception
 constants.js         Shared enums and settings (loaded in both worlds)
-options.html/js      Settings UI (scroll toggle, notification toggle)
+options.html/js      Settings UI (scroll toggle, notification toggle, default mode)
 sidepanel.html/js    Side panel iframe wrapper + refresh button
 injector.css         All injected styles
 rules.json           Declarative Net Request — strips X-Frame-Options/CSP for side panel
@@ -74,6 +75,7 @@ lib/markdown-it.min.js  Vendored, do not modify
 | Timeline | TimelineUI in injector.js | — | `TIMELINE_UPDATE` |
 | Markdown fix | MarkdownPatcher in injector.js | — | — |
 | Tab title sync | TabTitleManager in injector.js | — | — |
+| Default mode | ModeSwitcher in injector.js, options | `defaultMode` | — |
 | Side panel | sidepanel.html/js, rules.json | — | — |
 
 ## Common Tasks
