@@ -38,6 +38,7 @@
 | ⚙️ **Per-feature Settings** | The Options page lets you toggle each module independently. |
 | 🧠 **Default Mode Picker** | Automatically switches Gemini to your preferred mode (Fast / Thinking / Pro) on every page load and SPA navigation. |
 | 🏷️ **Dynamic Tab Titles** | Locks the real `[data-test-id=”conversation-title”]` into the browser tab so it never resets to “Chats.” |
+| 🧺 **Bulk Chat Delete** | Batch select and delete multiple conversations from the sidebar at once with an automated cleanup controller. |
 
 ---
 
@@ -74,6 +75,11 @@ Right-click the extension icon → **Options**:
 - **Block automatic scrolling**: toggles the scroll interceptor. Turning it off restores native visibility behavior to save power.
 - **Completion notifications**: toggles desktop alerts triggered only after real completions. The preference writes to storage immediately; refresh Gemini tabs for instant effect if needed.
 - **Default mode**: choose Off / Fast / Thinking / Pro. When set, the extension auto-selects that mode on every page load and when navigating between Gems.
+
+### 5. Bulk Delete Controller (introduced in v2.0.0)
+- Hover over the conversation sidebar to reveal the **Bulk Delete Toolbar**.
+- Click checkboxes on individual rows or use **Select All** to mark visible chats.
+- Click **Delete Selected** to start the automated cleanup process. The helper will walk through each chat, opening its menu and confirming deletion for you.
 
 ---
 
@@ -156,6 +162,11 @@ Key maintenance checks after Gemini UI changes:
 ---
 
 ## Changelog
+
+### v2.0.0 (2026-03-06)
+- ✨ Added Sidebar Bulk Delete: Introduces a powerful controller to batch-select and delete multiple conversations from the Gemini sidebar.
+- 🧺 New Batch Toolbar: Floating action bar at the top of the conversation list with multi-selection and automated deletion flow.
+- 📦 Selector Update: Refined `injector-shared.js` with comprehensive sidebar, menu, and dialog selectors to support automated interactions.
 
 ### v1.9.1 (2026-03-06)
 - 🏷️ Refined Tab Title Manager: Added route-aware fallback titles (e.g., "Settings", "New Chat") and improved navigation sync to clear stale title caches.

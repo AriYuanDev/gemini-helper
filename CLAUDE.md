@@ -28,6 +28,7 @@ Core injector modules are now split across shared/timeline/title-mode/main files
 | `TimelineUI` + `TimelineScanner` | Floating panel listing all prompts/responses with jump-to-message navigation |
 | `TabTitleManager` | Syncs browser tab title to conversation subject |
 | `ModeSwitcher` | Auto-selects preferred Gemini mode (Fast/Thinking/Pro) on page load and SPA navigation |
+| `SidebarBulkDeleteController` | Automated batch cleanup for the sidebar chat list with orchestration and checkboxes |
 
 ### scroll-blocker.js — Content Script (MAIN World, `document_start`)
 - Intercepts all programmatic scroll APIs (`scrollTo`, `scrollIntoView`, `scrollTop` setter, `focus`, etc.)
@@ -85,6 +86,7 @@ lib/markdown-it.min.js  Vendored, do not modify
 | Markdown fix | MarkdownPatcher in injector.js | — | — |
 | Tab title sync | TabTitleManager in injector-title-mode.js | — | — |
 | Default mode | ModeSwitcher in injector-title-mode.js, options | `defaultMode` | — |
+| Bulk delete | SidebarBulkDeleteController in injector.js | — | — |
 | Side panel | sidepanel.html/js, rules.json | — | — |
 
 ## Common Tasks

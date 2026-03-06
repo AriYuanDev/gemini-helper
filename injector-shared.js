@@ -83,6 +83,52 @@
                 '[role="menuitemradio"]',
                 '[role="option"]',
                 '[role="menuitem"]'
+            ],
+            SIDEBAR_CONVERSATIONS: [
+                'conversations-list[data-test-id="all-conversations"]',
+                'conversations-list[data-testid="all-conversations"]',
+                'conversations-list'
+            ],
+            SIDEBAR_ROW_PRIMARY: [
+                'side-nav-entry-button',
+                'conversation-item'
+            ],
+            SIDEBAR_ROW_FALLBACK: [
+                '[class*="side-nav-entry"]',
+                '[data-test-id*="conversation"]',
+                '[data-testid*="conversation"]',
+                '[role="listitem"]',
+                'a',
+                'button'
+            ],
+            SIDEBAR_MENU_CONTAINER: [
+                '.mat-mdc-menu-content',
+                '.mat-mdc-menu-panel',
+                '[role="menu"]'
+            ],
+            SIDEBAR_MENU_ITEM: [
+                'button[role="menuitem"]',
+                '.mat-mdc-menu-item',
+                '[role="menuitem"]'
+            ],
+            SIDEBAR_MENU_DELETE_ITEM: [
+                'button[role="menuitem"][data-test-id^="delete-"]',
+                'button[role="menuitem"][data-testid^="delete-"]',
+                '.mat-mdc-menu-item[data-test-id^="delete-"]',
+                '.mat-mdc-menu-item[data-testid^="delete-"]'
+            ],
+            DELETE_DIALOG: [
+                'mat-dialog-container',
+                '.mat-mdc-dialog-container',
+                '[role="dialog"]'
+            ],
+            DELETE_CONFIRM: [
+                'button[data-test-id^="confirm-"]',
+                'button[data-testid^="confirm-"]'
+            ],
+            DELETE_CANCEL: [
+                'button[data-test-id^="cancel-"]',
+                'button[data-testid^="cancel-"]'
             ]
         },
         MODE_LABELS: {

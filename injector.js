@@ -212,6 +212,763 @@
 
     // ==================== Module: UI Enhancer ====================
 
+    class SidebarBulkDeleteController {
+        constructor() {
+            this.selectionMode = false;
+            this.selectedConversationKeys = new Set();
+            this.isDeleting = false;
+            this.toolbar = null;
+            this.overlayRoot = null;
+            this.status = { message: '', tone: 'info' };
+            this.statusTimeoutId = null;
+            this.boundDocumentClick = this._handleDocumentClick.bind(this);
+            this.boundToolbarClick = this._handleToolbarClick.bind(this);
+        }
+
+        init() {
+            if (!Utils.isPrimaryGeminiFrame()) return;
+            document.addEventListener('click', this.boundDocumentClick, true);
+            this.sync();
+        }
+
+        destroy() {
+            document.removeEventListener('click', this.boundDocumentClick, true);
+            if (this.toolbar) {
+                this.toolbar.removeEventListener('click', this.boundToolbarClick);
+                this.toolbar.remove();
+                this.toolbar = null;
+            }
+            if (this.overlayRoot) {
+                this.overlayRoot.remove();
+                this.overlayRoot = null;
+            }
+            if (this.statusTimeoutId) {
+                clearTimeout(this.statusTimeoutId);
+                this.statusTimeoutId = null;
+            }
+            this._cleanupRows();
+            this.selectionMode = false;
+            this.selectedConversationKeys.clear();
+            this.isDeleting = false;
+        }
+
+        sync() {
+            const list = this._getConversationList();
+            if (!list) {
+                this._exitSelectionMode();
+                this.isDeleting = false;
+                this.status = { message: '', tone: 'info' };
+                this._removeToolbar();
+                this._cleanupRows();
+                this._clearOverlayEntries();
+                return;
+            }
+
+            this._ensureToolbar(list);
+            this._syncRows(list);
+            this._updateToolbar();
+        }
+
+        _getConversationList() {
+            return Utils.queryFirst(CONFIG.SELECTORS.SIDEBAR_CONVERSATIONS);
+        }
+
+        _getConversationRows(list) {
+            if (!list) return [];
+
+            const anchorRows = Array.from(list.querySelectorAll('a[href*="/app/"]'))
+                .filter((row) => this._isConversationAnchorRow(row, list));
+            if (anchorRows.length > 0) {
+                return anchorRows;
+            }
+
+            const primaryRows = Utils.queryAll(CONFIG.SELECTORS.SIDEBAR_ROW_PRIMARY, list)
+                .filter((row) => this._isConversationRow(row, list));
+            if (primaryRows.length > 0) {
+                return primaryRows;
+            }
+
+            const selectorFallbackRows = Utils.queryAll(CONFIG.SELECTORS.SIDEBAR_ROW_FALLBACK, list)
+                .filter((row) => this._isConversationRow(row, list));
+            if (selectorFallbackRows.length > 0) {
+                return selectorFallbackRows;
+            }
+
+            return [];
+        }
+
+        _isConversationAnchorRow(row, list) {
+            if (!row || !list.contains(row)) return false;
+            if (row.closest('.top-action-list, .desktop-controls')) return false;
+
+            const href = row.getAttribute('href') || '';
+            if (!href || !/\/app\//.test(href)) return false;
+
+            const rect = row.getBoundingClientRect();
+            const listRect = list.getBoundingClientRect();
+            const title = this._getConversationTitle(row);
+            const hasReadableText = title.length > 0 && title.length <= 180;
+            const maxAllowedWidth = Math.max(220, listRect.width + 32);
+
+            if (['Chats', 'New chat', 'Scheduled actions', 'Gems', 'My stuff'].includes(title)) {
+                return false;
+            }
+
+            return hasReadableText
+                && rect.width >= Math.min(140, maxAllowedWidth)
+                && rect.width <= maxAllowedWidth
+                && rect.height >= 24
+                && rect.height <= 120
+                && rect.bottom >= listRect.top - 8
+                && rect.top <= listRect.bottom + 8;
+        }
+
+        _isConversationRow(row, list) {
+            if (!row || row === list || !list.contains(row)) return false;
+            if (row.closest('.top-action-list, .desktop-controls')) return false;
+
+            const rect = row.getBoundingClientRect();
+            const listRect = list.getBoundingClientRect();
+            const text = this._getConversationTitle(row);
+
+            if (['Chats', 'New chat', 'Scheduled actions', 'Gems', 'My stuff'].includes(text)) {
+                return false;
+            }
+
+            return text.length > 0
+                && text.length <= 180
+                && rect.width >= 140
+                && rect.width <= Math.max(220, listRect.width + 32)
+                && rect.height >= 24
+                && rect.height <= 120
+                && rect.bottom >= listRect.top - 8
+                && rect.top <= listRect.bottom + 8;
+        }
+
+        _getConversationTitle(row) {
+            return Utils.normalizeText(row?.innerText || '').split('\n')[0] || '';
+        }
+
+        _getConversationIdentity(row, index) {
+            const anchor = row.matches('a[href]') ? row : row.querySelector('a[href]');
+            const href = anchor?.getAttribute('href') || '';
+            const dataId = [
+                'data-conversation-id',
+                'data-id',
+                'data-conversation-key',
+                'data-test-id',
+                'data-testid'
+            ].map((name) => row.getAttribute(name)).find(Boolean) || '';
+            const title = this._getConversationTitle(row);
+            const key = href || dataId || `${title}::${index}`;
+
+            return { key, title, href, dataId, index };
+        }
+
+        _ensureToolbar(list) {
+            const host = list.parentElement || list;
+
+            if (!this.toolbar || !this.toolbar.isConnected) {
+                this.toolbar = document.createElement('div');
+                this.toolbar.id = 'gemini-helper-bulk-delete-toolbar';
+                this.toolbar.addEventListener('click', this.boundToolbarClick);
+            }
+
+            if (this.toolbar.parentElement !== host || this.toolbar.nextElementSibling !== list) {
+                host.insertBefore(this.toolbar, list);
+            }
+
+            this._ensureOverlayRoot(list);
+        }
+
+        _ensureOverlayRoot(list) {
+            if (!list) return;
+
+            if (!this.overlayRoot || !this.overlayRoot.isConnected) {
+                this.overlayRoot = document.createElement('div');
+                this.overlayRoot.id = 'gemini-helper-batch-checkbox-layer';
+            }
+
+            if (this.overlayRoot.parentElement !== document.body) {
+                document.body.appendChild(this.overlayRoot);
+            }
+        }
+
+        _removeToolbar() {
+            if (!this.toolbar) return;
+            this.toolbar.removeEventListener('click', this.boundToolbarClick);
+            this.toolbar.remove();
+            this.toolbar = null;
+        }
+
+        _syncRows(list) {
+            const rows = this._getConversationRows(list);
+            const activeKeys = new Set();
+
+            rows.forEach((row, index) => {
+                const identity = this._getConversationIdentity(row, index);
+                row.dataset.geminiHelperConversationKey = identity.key;
+                row.dataset.geminiHelperConversationTitle = identity.title;
+                activeKeys.add(identity.key);
+
+                if (this.selectionMode) {
+                    this._decorateRow(row, identity);
+                } else {
+                    this._resetRow(row);
+                }
+            });
+
+            this._syncOverlayPositions(list, rows);
+
+            this.selectedConversationKeys = new Set(
+                Array.from(this.selectedConversationKeys).filter((key) => activeKeys.has(key))
+            );
+
+            document.querySelectorAll('.gemini-helper-batch-row').forEach((row) => {
+                if (!list.contains(row)) {
+                    this._resetRow(row);
+                }
+            });
+        }
+
+        _decorateRow(row, identity) {
+            row.classList.add('gemini-helper-batch-row');
+            row.classList.toggle('gemini-helper-selected', this.selectedConversationKeys.has(identity.key));
+
+            const wrap = this._ensureRowOverlay(row, identity.key);
+
+            const checkbox = wrap.querySelector('.gemini-helper-batch-checkbox');
+            const isSelected = this.selectedConversationKeys.has(identity.key);
+            checkbox.setAttribute('aria-checked', isSelected ? 'true' : 'false');
+            checkbox.classList.toggle('checked', isSelected);
+            checkbox.disabled = this.isDeleting;
+
+            if (!checkbox.dataset.bound) {
+                wrap.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                });
+
+                checkbox.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const key = wrap.dataset.rowKey;
+                    if (!key) return;
+
+                    if (this.selectedConversationKeys.has(key)) {
+                        this.selectedConversationKeys.delete(key);
+                    } else {
+                        this.selectedConversationKeys.add(key);
+                    }
+
+                    const currentRow = document.querySelector(`[data-gemini-helper-conversation-key="${CSS.escape(key)}"]`);
+                    if (currentRow) {
+                        currentRow.classList.toggle('gemini-helper-selected', this.selectedConversationKeys.has(key));
+                    }
+                    checkbox.setAttribute('aria-checked', this.selectedConversationKeys.has(key) ? 'true' : 'false');
+                    checkbox.classList.toggle('checked', this.selectedConversationKeys.has(key));
+                    this._updateToolbar();
+                });
+
+                checkbox.dataset.bound = 'true';
+            }
+        }
+
+        _ensureRowOverlay(row, key) {
+            if (!this.overlayRoot) {
+                this._ensureOverlayRoot(this._getConversationList());
+            }
+
+            let wrap = this.overlayRoot?.querySelector(`.gemini-helper-batch-checkbox-wrap[data-row-key="${CSS.escape(key)}"]`);
+            if (!wrap) {
+                wrap = document.createElement('div');
+                wrap.className = 'gemini-helper-batch-checkbox-wrap';
+                wrap.dataset.rowKey = key;
+                wrap.innerHTML = '<button type="button" class="gemini-helper-batch-checkbox" role="checkbox" aria-checked="false" aria-label="Select conversation"></button>';
+                this.overlayRoot.appendChild(wrap);
+            }
+
+            row.dataset.geminiHelperOverlayBound = key;
+            return wrap;
+        }
+
+        _syncOverlayPositions(list, rows) {
+            if (!this.overlayRoot) return;
+            const activeKeys = new Set();
+
+            rows.forEach((row, index) => {
+                const key = row.dataset.geminiHelperConversationKey || this._getConversationIdentity(row, index).key;
+                activeKeys.add(key);
+
+                const wrap = this.overlayRoot.querySelector(`.gemini-helper-batch-checkbox-wrap[data-row-key="${CSS.escape(key)}"]`);
+                if (!wrap) return;
+
+                if (!this.selectionMode) {
+                    wrap.style.display = 'none';
+                    return;
+                }
+
+                const rowRect = row.getBoundingClientRect();
+                if (!this._isRowVisibleWithinList(row, list)) {
+                    wrap.style.display = 'none';
+                    return;
+                }
+
+                wrap.style.display = 'flex';
+                wrap.style.top = `${rowRect.top + (rowRect.height / 2)}px`;
+                wrap.style.left = `${Math.max(8, rowRect.left + 10)}px`;
+            });
+
+            this.overlayRoot.querySelectorAll('.gemini-helper-batch-checkbox-wrap').forEach((wrap) => {
+                if (!activeKeys.has(wrap.dataset.rowKey || '')) {
+                    wrap.remove();
+                }
+            });
+        }
+
+        _resetRow(row) {
+            row.classList.remove('gemini-helper-batch-row', 'gemini-helper-selected');
+            const key = row.dataset.geminiHelperConversationKey || row.dataset.geminiHelperOverlayBound;
+            const wrap = key && this.overlayRoot
+                ? this.overlayRoot.querySelector(`.gemini-helper-batch-checkbox-wrap[data-row-key="${CSS.escape(key)}"]`)
+                : null;
+            if (wrap) wrap.remove();
+        }
+
+        _cleanupRows() {
+            document.querySelectorAll('.gemini-helper-batch-row').forEach((row) => this._resetRow(row));
+            this._clearOverlayEntries();
+        }
+
+        _clearOverlayEntries() {
+            if (!this.overlayRoot) return;
+            this.overlayRoot.querySelectorAll('.gemini-helper-batch-checkbox-wrap').forEach((wrap) => wrap.remove());
+        }
+
+        _handleDocumentClick(event) {
+            if (!this.selectionMode || this.isDeleting) return;
+            if (event.target.closest('#gemini-helper-bulk-delete-toolbar')) return;
+            if (event.target.closest('.gemini-helper-batch-checkbox-wrap')) return;
+
+            const row = event.target.closest('[data-gemini-helper-conversation-key]');
+            if (!row) return;
+
+            event.preventDefault();
+            event.stopPropagation();
+        }
+
+        _handleToolbarClick(event) {
+            const button = event.target.closest('button[data-action]');
+            if (!button || button.disabled) return;
+
+            const action = button.dataset.action;
+            if (action === 'enter') {
+                this.selectionMode = true;
+                this.sync();
+                return;
+            }
+
+            if (action === 'cancel') {
+                this._exitSelectionMode();
+                this.sync();
+                return;
+            }
+
+            if (action === 'select-visible') {
+                this._selectVisibleRows();
+                this._updateToolbar();
+                return;
+            }
+
+            if (action === 'delete-selected') {
+                void this._deleteSelected();
+            }
+        }
+
+        _updateToolbar() {
+            if (!this.toolbar) return;
+
+            const count = this.selectedConversationKeys.size;
+            const status = this.status.message
+                ? `<span class="gemini-helper-bulk-delete-status gemini-helper-bulk-delete-status-${this.status.tone}">${this._escapeHtml(this.status.message)}</span>`
+                : '';
+
+            if (!this.selectionMode) {
+                this.toolbar.innerHTML = `
+                    <div class="gemini-helper-bulk-delete-actions gemini-helper-bulk-delete-actions-idle">
+                        <button type="button" class="gemini-helper-bulk-delete-btn gemini-helper-bulk-delete-btn-primary" data-action="enter">Batch delete</button>
+                        ${status}
+                    </div>
+                `;
+                return;
+            }
+
+            this.toolbar.innerHTML = `
+                <div class="gemini-helper-bulk-delete-actions gemini-helper-bulk-delete-actions-active">
+                    <span class="gemini-helper-bulk-delete-count">${count} selected</span>
+                    <button type="button" class="gemini-helper-bulk-delete-btn" data-action="select-visible" ${this.isDeleting ? 'disabled' : ''}>Select visible</button>
+                    <button type="button" class="gemini-helper-bulk-delete-btn" data-action="cancel" ${this.isDeleting ? 'disabled' : ''}>Cancel</button>
+                    <button type="button" class="gemini-helper-bulk-delete-btn gemini-helper-bulk-delete-btn-danger" data-action="delete-selected" ${(count === 0 || this.isDeleting) ? 'disabled' : ''}>${this.isDeleting ? 'Deleting…' : 'Delete selected'}</button>
+                    ${status}
+                </div>
+            `;
+        }
+
+        _escapeHtml(text) {
+            return String(text || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        _setStatus(message, tone = 'info', duration = 4500) {
+            this.status = { message, tone };
+            this._updateToolbar();
+
+            if (this.statusTimeoutId) {
+                clearTimeout(this.statusTimeoutId);
+                this.statusTimeoutId = null;
+            }
+
+            if (duration > 0) {
+                this.statusTimeoutId = setTimeout(() => {
+                    this.status = { message: '', tone: 'info' };
+                    this._updateToolbar();
+                }, duration);
+            }
+        }
+
+        _exitSelectionMode() {
+            this.selectionMode = false;
+            this.selectedConversationKeys.clear();
+            this._cleanupRows();
+        }
+
+        _selectVisibleRows() {
+            const list = this._getConversationList();
+            const rows = this._getConversationRows(list).filter((row) => this._isRowVisibleWithinList(row, list));
+            rows.forEach((row, index) => {
+                const key = row.dataset.geminiHelperConversationKey || this._getConversationIdentity(row, index).key;
+                this.selectedConversationKeys.add(key);
+            });
+            this.sync();
+        }
+
+        _collectSelectedConversations() {
+            const list = this._getConversationList();
+            const rows = this._getConversationRows(list);
+
+            return rows.map((row, index) => {
+                const identity = this._getConversationIdentity(row, index);
+                return { ...identity };
+            }).filter((item) => this.selectedConversationKeys.has(item.key));
+        }
+
+        async _deleteSelected() {
+            if (this.isDeleting) return;
+
+            const selected = this._collectSelectedConversations();
+            if (selected.length === 0) {
+                this._setStatus('Select at least one conversation.', 'warning');
+                return;
+            }
+
+            const confirmed = window.confirm(`Delete ${selected.length} selected conversation${selected.length === 1 ? '' : 's'}? This cannot be undone.`);
+            if (!confirmed) return;
+
+            this.isDeleting = true;
+            this._setStatus(`Deleting ${selected.length} conversation${selected.length === 1 ? '' : 's'}...`, 'info', 0);
+            this.sync();
+
+            let successCount = 0;
+            const failed = [];
+
+            for (const snapshot of selected) {
+                const deleted = await this._deleteConversation(snapshot);
+                if (deleted) {
+                    successCount += 1;
+                    this.selectedConversationKeys.delete(snapshot.key);
+                } else {
+                    const currentRow = this._findConversationRowBySnapshot(snapshot);
+                    if (currentRow) {
+                        const list = this._getConversationList();
+                        const rows = this._getConversationRows(list);
+                        failed.push(this._getConversationIdentity(currentRow, rows.indexOf(currentRow)));
+                    } else {
+                        failed.push(snapshot);
+                    }
+                }
+            }
+
+            this.isDeleting = false;
+
+            if (failed.length === 0) {
+                this._exitSelectionMode();
+                this.sync();
+                this._setStatus(`Deleted ${successCount} conversation${successCount === 1 ? '' : 's'}.`, 'success');
+                return;
+            }
+
+            this.selectionMode = true;
+            this.selectedConversationKeys = new Set(failed.map((item) => item.key));
+            this.sync();
+            this._setStatus(`Deleted ${successCount}; ${failed.length} failed.`, successCount > 0 ? 'warning' : 'error', 7000);
+        }
+
+        async _deleteConversation(snapshot) {
+            const row = this._findConversationRowBySnapshot(snapshot);
+            if (!row) return false;
+
+            row.scrollIntoView({ block: 'nearest' });
+
+            const trigger = await this._resolveMenuTrigger(row);
+            if (!trigger) return false;
+
+            const menuSnapshot = this._captureVisibleElements(CONFIG.SELECTORS.SIDEBAR_MENU_CONTAINER);
+            trigger.click();
+
+            const menuContainer = await this._waitForNewElement(
+                () => this._getVisibleElements(CONFIG.SELECTORS.SIDEBAR_MENU_CONTAINER)
+                    .filter((container) => !container.closest('.mat-mdc-snack-bar-container, .mdc-snackbar')),
+                menuSnapshot,
+                2500,
+                120
+            ) || this._getLatestVisibleMenuContainer();
+            if (!menuContainer) return false;
+
+            const deleteItem = this._findDeleteMenuItem(menuContainer);
+            if (!deleteItem) return false;
+
+            const dialogSnapshot = this._captureVisibleElements(CONFIG.SELECTORS.DELETE_DIALOG);
+            deleteItem.click();
+
+            const dialog = await this._waitForNewElement(
+                () => this._getVisibleElements(CONFIG.SELECTORS.DELETE_DIALOG)
+                    .filter((candidate) => /delete chat/i.test(Utils.getElementText(candidate)) || Utils.getElementText(candidate).includes('Delete')),
+                dialogSnapshot,
+                3000,
+                120
+            ) || this._getLatestVisibleDeleteDialog();
+            if (!dialog) return false;
+
+            const confirmButton = this._findDeleteConfirmButton(dialog);
+            if (!confirmButton) return false;
+
+            confirmButton.click();
+
+            const removed = await this._waitFor(() => {
+                const nextRow = this._findConversationRowBySnapshot(snapshot);
+                return !nextRow || !nextRow.isConnected;
+            }, 5000, 160);
+
+            return !!removed;
+        }
+
+        _findConversationRowBySnapshot(snapshot) {
+            const list = this._getConversationList();
+            const rows = this._getConversationRows(list);
+
+            if (!rows.length) return null;
+
+            if (snapshot.href) {
+                const hrefMatch = rows.find((row) => {
+                    const anchor = row.matches('a[href]') ? row : row.querySelector('a[href]');
+                    return anchor?.getAttribute('href') === snapshot.href;
+                });
+                if (hrefMatch) return hrefMatch;
+            }
+
+            if (snapshot.dataId) {
+                const dataMatch = rows.find((row) => [
+                    'data-conversation-id',
+                    'data-id',
+                    'data-conversation-key',
+                    'data-test-id',
+                    'data-testid'
+                ].some((name) => row.getAttribute(name) === snapshot.dataId));
+                if (dataMatch) return dataMatch;
+            }
+
+            const titleMatches = rows.filter((row) => this._getConversationTitle(row) === snapshot.title);
+            if (titleMatches.length === 0) return null;
+            if (titleMatches.length === 1) return titleMatches[0];
+
+            return titleMatches.sort((left, right) => {
+                const leftIndex = rows.indexOf(left);
+                const rightIndex = rows.indexOf(right);
+                return Math.abs(leftIndex - snapshot.index) - Math.abs(rightIndex - snapshot.index);
+            })[0];
+        }
+
+        async _resolveMenuTrigger(row) {
+            let trigger = this._findMenuTriggerInRow(row) || this._findNearbyMenuTrigger(row);
+            if (trigger) return trigger;
+
+            for (let attempt = 0; attempt < 5; attempt += 1) {
+                this._pokeRow(row);
+                await this._sleep(120);
+                trigger = this._findMenuTriggerInRow(row) || this._findNearbyMenuTrigger(row);
+                if (trigger) return trigger;
+            }
+
+            return null;
+        }
+
+        _pokeRow(row) {
+            const rect = row.getBoundingClientRect();
+            const options = {
+                bubbles: true,
+                cancelable: true,
+                clientX: Math.max(rect.left + 8, rect.right - 18),
+                clientY: rect.top + (rect.height / 2)
+            };
+
+            ['mouseenter', 'mouseover', 'mousemove', 'pointerenter', 'pointermove'].forEach((type) => {
+                row.dispatchEvent(new MouseEvent(type, options));
+            });
+        }
+
+        _findMenuTriggerInRow(row) {
+            const candidates = Array.from(row.querySelectorAll('button, [role="button"], [aria-haspopup="menu"], .mat-mdc-icon-button, .mat-mdc-menu-trigger'));
+            return this._rankMenuTriggers(candidates, row)[0] || null;
+        }
+
+        _findNearbyMenuTrigger(row) {
+            const rowRect = row.getBoundingClientRect();
+            const candidates = Array.from(document.querySelectorAll('button, [role="button"], [aria-haspopup="menu"], .mat-mdc-icon-button, .mat-mdc-menu-trigger'))
+                .filter((candidate) => {
+                    const rect = candidate.getBoundingClientRect();
+                    const centerY = rect.top + (rect.height / 2);
+                    return rect.width > 0
+                        && rect.height > 0
+                        && centerY >= rowRect.top - 8
+                        && centerY <= rowRect.bottom + 8
+                        && rect.left >= rowRect.left + (rowRect.width * 0.5)
+                        && rect.right <= rowRect.right + 80;
+                });
+
+            return this._rankMenuTriggers(candidates, row)[0] || null;
+        }
+
+        _rankMenuTriggers(candidates, row) {
+            const rowRect = row.getBoundingClientRect();
+
+            return candidates
+                .map((candidate) => {
+                    const rect = candidate.getBoundingClientRect();
+                    const meta = [
+                        candidate.getAttribute('aria-label') || '',
+                        candidate.getAttribute('data-test-id') || '',
+                        candidate.getAttribute('data-testid') || '',
+                        typeof candidate.className === 'string' ? candidate.className : ''
+                    ].join(' ').toLowerCase();
+
+                    let score = 0;
+                    if (candidate.getAttribute('aria-haspopup') === 'menu') score += 40;
+                    if (/menu|more|option|trigger/.test(meta)) score += 25;
+                    if (/icon/.test(meta)) score += 10;
+                    if (rect.width <= 56 && rect.height <= 56) score += 10;
+                    if ((rect.left + (rect.width / 2)) > rowRect.left + (rowRect.width * 0.6)) score += 15;
+                    if (!Utils.getElementText(candidate)) score += 5;
+                    if (candidate.closest('.gemini-helper-batch-checkbox-wrap')) score -= 100;
+
+                    return { candidate, score };
+                })
+                .filter((item) => item.score > 0)
+                .sort((left, right) => right.score - left.score)
+                .map((item) => item.candidate);
+        }
+
+        _findDeleteMenuItem(container) {
+            if (!container) return null;
+
+            const bySelector = Utils.queryFirst(CONFIG.SELECTORS.SIDEBAR_MENU_DELETE_ITEM, container);
+            if (bySelector && this._isOverlayVisible(bySelector)) {
+                return bySelector;
+            }
+
+            return Utils.queryAll(CONFIG.SELECTORS.SIDEBAR_MENU_ITEM, container)
+                .find((item) => this._isOverlayVisible(item) && /^delete$/i.test(Utils.getElementText(item))) || null;
+        }
+
+        _findDeleteConfirmButton(dialog) {
+            if (!dialog) return null;
+
+            const bySelector = Utils.queryFirst(CONFIG.SELECTORS.DELETE_CONFIRM, dialog);
+            if (bySelector && this._isOverlayVisible(bySelector)) {
+                return bySelector;
+            }
+
+            return Array.from(dialog.querySelectorAll('button, [role="button"]'))
+                .find((button) => this._isOverlayVisible(button) && /^delete$/i.test(Utils.getElementText(button))) || null;
+        }
+
+        _getVisibleElements(selectors) {
+            return Utils.queryAll(selectors)
+                .filter((element) => this._isOverlayVisible(element));
+        }
+
+        _captureVisibleElements(selectors) {
+            return new Set(this._getVisibleElements(selectors));
+        }
+
+        _getLatestVisibleMenuContainer() {
+            return this._getVisibleElements(CONFIG.SELECTORS.SIDEBAR_MENU_CONTAINER)
+                .filter((container) => !container.closest('.mat-mdc-snack-bar-container, .mdc-snackbar'))
+                .reverse()[0] || null;
+        }
+
+        _getLatestVisibleDeleteDialog() {
+            return this._getVisibleElements(CONFIG.SELECTORS.DELETE_DIALOG)
+                .filter((dialog) => /delete chat/i.test(Utils.getElementText(dialog)) || Utils.getElementText(dialog).includes('Delete'))
+                .reverse()[0] || null;
+        }
+
+        async _waitForNewElement(factory, existingSet, timeout = 2000, interval = 120) {
+            const deadline = Date.now() + timeout;
+            while (Date.now() < deadline) {
+                const elements = factory();
+                const next = elements.find((element) => !existingSet.has(element));
+                if (next) return next;
+                await this._sleep(interval);
+            }
+            return null;
+        }
+
+        _isOverlayVisible(element) {
+            if (!element || !Utils.isElementVisible(element)) return false;
+            const rect = element.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0;
+        }
+
+        _isRowVisibleWithinList(row, list) {
+            if (!row || !list) return false;
+            const rowRect = row.getBoundingClientRect();
+            const listRect = list.getBoundingClientRect();
+
+            return rowRect.width > 0
+                && rowRect.height > 0
+                && rowRect.bottom >= listRect.top
+                && rowRect.top <= listRect.bottom;
+        }
+
+        _sleep(delay) {
+            return new Promise((resolve) => setTimeout(resolve, delay));
+        }
+
+        async _waitFor(factory, timeout = 2000, interval = 120) {
+            const deadline = Date.now() + timeout;
+            while (Date.now() < deadline) {
+                const result = factory();
+                if (result) return result;
+                await this._sleep(interval);
+            }
+            return null;
+        }
+    }
+
     class UIEnhancer {
         constructor() {
             this.config = {
@@ -220,6 +977,7 @@
             };
             this.intervalId = null;
             this.listenIntervalId = null;
+            this.sidebarBulkDelete = new SidebarBulkDeleteController();
             this.isDestroyed = false;
         }
 
@@ -229,6 +987,7 @@
             if (this.config.scrollBtn) this._injectScrollButton();
             this._injectScrollToggleButton();
             this._hideDisclaimers();
+            this.sidebarBulkDelete.init();
 
             // Periodically inject Listen buttons as action bars are dynamically loaded
             this.intervalId = setInterval(() => {
@@ -238,6 +997,7 @@
                 }
                 this._injectListenButtons();
                 this._hideDisclaimers();
+                this.sidebarBulkDelete.sync();
             }, 1000);
         }
 
@@ -253,6 +1013,7 @@
                 clearInterval(this.listenIntervalId);
                 this.listenIntervalId = null;
             }
+            this.sidebarBulkDelete.destroy();
         }
 
         updateConfig(newConfig) {
