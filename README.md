@@ -2,7 +2,7 @@
 
 > Chrome extension that supercharges Google Gemini with completion notifications, scroll control, a floating timeline, side-panel shortcuts, and other productivity boosts.
 
-![Version](https://img.shields.io/badge/version-1.9.0-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
+![Version](https://img.shields.io/badge/version-1.9.1-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
 
 ## 📋 Table of Contents
 
@@ -143,6 +143,10 @@ Host permissions: `https://gemini.google.com/*`, `*://alkalimakersuite-pa.client
 ---
 
 ## Changelog
+
+### v1.9.1 (2026-03-06)
+- 🏷️ Refined Tab Title Manager: Added route-aware fallback titles (e.g., "Settings", "New Chat") and improved navigation sync to clear stale title caches.
+- 🖼️ Updated Side Panel: Changed the default landing page to `gemini.google.com/app` (New Chat) for a cleaner start.
 
 ### v1.9.0 (2026-02-20)
 - 🧠 Added default mode picker: auto-select Fast / Thinking / Pro on page load and SPA navigation.

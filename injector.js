@@ -835,10 +835,8 @@
             }
 
             // Strategy 3: Update and Persist
-            if (newTitle) {
-                if (window.geminiTitleMonitor) {
-                    window.geminiTitleMonitor.setDesiredTitle(newTitle);
-                }
+            if (window.geminiTitleMonitor) {
+                window.geminiTitleMonitor.setDesiredTitle(newTitle);
             }
         }
 
@@ -963,10 +961,11 @@
             const currentHash = this.items.map(i => i.id).join(',');
             const newHash = finalItems.map(i => i.id).join(',');
 
+            this._updateDocumentTitle(finalItems);
+
             if (currentHash !== newHash) {
                 this.items = finalItems;
                 this.ui.render(finalItems);
-                this._updateDocumentTitle(finalItems);
 
                 // Also broadcast for Side Panel
                 Utils.sendMessage({
@@ -982,6 +981,11 @@
     }
 
     const TAB_TITLE_IGNORE_LIST = ['Gemini', 'Gemini Advanced', 'Chats', 'New Chat'];
+    const ROUTE_TITLE_RULES = [
+        { pattern: /\/settings/, title: 'Settings', source: 'route:settings' },
+        { pattern: /\/app\/?$/, title: 'New Chat', source: 'route:new-chat' }
+    ];
+    const DEFAULT_ROUTE_TITLE = { title: 'Gemini', source: 'route:default' };
 
     function extractConversationTitleFromPage() {
         let titleEl = document.querySelector('h1, [data-test-id="conversation-title"], [data-testid="conversation-title"]');
@@ -1025,6 +1029,7 @@
             this.domPreferredTitle = '';
             this.fallbackTitle = '';
             this.lastAppliedTitle = '';
+            this.lastUrl = location.href;
             this.observer = null;
             this.isEnforcing = false;
             this.intervalId = null;
@@ -1055,16 +1060,52 @@
 
         setDesiredTitle(title) {
             const normalized = (title || '').trim();
-            if (!normalized) return;
             if (this.fallbackTitle === normalized) return;
             this.fallbackTitle = normalized;
-            console.log('[Gemini Helper] Fallback Title set to:', normalized);
+            if (normalized) {
+                console.log('[Gemini Helper] Fallback Title set to:', normalized);
+            } else {
+                console.log('[Gemini Helper] Fallback Title cleared');
+            }
             this._enforce();
         }
 
         _onTitleChange(mutations) {
             if (this.isEnforcing) return;
             this._enforce();
+        }
+
+        _getRouteFallbackTitle() {
+            const path = location.pathname.toLowerCase();
+
+            const matchedRule = ROUTE_TITLE_RULES.find((rule) => rule.pattern.test(path));
+            if (matchedRule) {
+                return matchedRule;
+            }
+
+            return DEFAULT_ROUTE_TITLE;
+        }
+
+        _syncRouteState() {
+            if (location.href === this.lastUrl) return;
+
+            console.log('[Gemini Helper] Route changed, clearing title cache:', location.pathname);
+            this.lastUrl = location.href;
+            this.domPreferredTitle = '';
+            this.fallbackTitle = '';
+            this.lastAppliedTitle = '';
+        }
+
+        _resolveTargetTitle() {
+            if (this.domPreferredTitle) {
+                return { title: this.domPreferredTitle, source: 'conversation' };
+            }
+
+            if (this.fallbackTitle) {
+                return { title: this.fallbackTitle, source: 'timeline-fallback' };
+            }
+
+            return this._getRouteFallbackTitle();
         }
 
         _syncDomTitle() {
@@ -1078,14 +1119,17 @@
         }
 
         _enforce() {
+            this._syncRouteState();
             this._syncDomTitle();
 
-            const targetTitle = this.domPreferredTitle || this.fallbackTitle;
-            if (!targetTitle) return;
+            const { title: targetTitle, source } = this._resolveTargetTitle();
             if (document.title === targetTitle) return;
 
             this.isEnforcing = true;
             document.title = targetTitle;
+            if (this.lastAppliedTitle !== targetTitle) {
+                console.log('[Gemini Helper] Tab title applied:', targetTitle, `(${source})`);
+            }
             this.lastAppliedTitle = targetTitle;
             setTimeout(() => { this.isEnforcing = false; }, 0);
         }
