@@ -19,7 +19,8 @@
     const State = {
         blocked: true,
         pageReady: false,
-        tempScrollTimer: null  // Timer for SPA navigation delay
+        tempScrollTimer: null,
+        smoothScrollIntervalId: null
     };
 
     function debugLog(...args) {
@@ -29,7 +30,33 @@
     // ==================== Page Visibility override ====================
 
     let visibilityOverrideEnabled = false;
-    let originalAddEventListener = null;
+    let originalDocumentAddEventListener = null;
+    let originalDocumentRemoveEventListener = null;
+    const blockedVisibilityListeners = new WeakSet();
+
+    function disableSmoothScroll() {
+        if (!shouldBlock()) return;
+
+        const chatHistory = document.querySelector('#chat-history, .chat-history-scroll-container');
+        if (chatHistory && chatHistory.style.scrollBehavior !== 'auto') {
+            chatHistory.style.scrollBehavior = 'auto';
+            debugLog('Disabled CSS scroll-behavior');
+        }
+    }
+
+    function startSmoothScrollMonitor() {
+        if (State.smoothScrollIntervalId) return;
+
+        disableSmoothScroll();
+        State.smoothScrollIntervalId = setInterval(disableSmoothScroll, 1000);
+    }
+
+    function stopSmoothScrollMonitor() {
+        if (!State.smoothScrollIntervalId) return;
+
+        clearInterval(State.smoothScrollIntervalId);
+        State.smoothScrollIntervalId = null;
+    }
 
     function enableVisibilityOverride() {
         if (visibilityOverrideEnabled) return;
@@ -44,16 +71,29 @@
             get: () => 'visible'
         });
 
-        originalAddEventListener = originalAddEventListener || EventTarget.prototype.addEventListener;
-        EventTarget.prototype.addEventListener = function (type, listener, options) {
-            if (type === 'visibilitychange') {
+        originalDocumentAddEventListener = originalDocumentAddEventListener || Document.prototype.addEventListener;
+        originalDocumentRemoveEventListener = originalDocumentRemoveEventListener || Document.prototype.removeEventListener;
+
+        Document.prototype.addEventListener = function (type, listener, options) {
+            if (this === document && type === 'visibilitychange' && listener && (typeof listener === 'function' || typeof listener.handleEvent === 'function')) {
+                blockedVisibilityListeners.add(listener);
                 debugLog('Blocked visibilitychange listener');
+                return;
             }
-            return originalAddEventListener.call(this, type, listener, options);
+            return originalDocumentAddEventListener.call(this, type, listener, options);
+        };
+
+        Document.prototype.removeEventListener = function (type, listener, options) {
+            if (this === document && type === 'visibilitychange' && blockedVisibilityListeners.has(listener)) {
+                blockedVisibilityListeners.delete(listener);
+                return;
+            }
+            return originalDocumentRemoveEventListener.call(this, type, listener, options);
         };
 
         visibilityOverrideEnabled = true;
         console.log('[Gemini Helper] Page Visibility API overridden');
+        startSmoothScrollMonitor();
     }
 
     function disableVisibilityOverride() {
@@ -70,12 +110,17 @@
             debugLog('Failed to restore Visibility API', e);
         }
 
-        if (originalAddEventListener) {
-            EventTarget.prototype.addEventListener = originalAddEventListener;
+        if (originalDocumentAddEventListener) {
+            Document.prototype.addEventListener = originalDocumentAddEventListener;
+        }
+
+        if (originalDocumentRemoveEventListener) {
+            Document.prototype.removeEventListener = originalDocumentRemoveEventListener;
         }
 
         visibilityOverrideEnabled = false;
         console.log('[Gemini Helper] Page Visibility API restored');
+        stopSmoothScrollMonitor();
     }
 
     // Note: User interaction detection has been removed.
@@ -160,18 +205,6 @@
             return originalFocus.call(this, options);
         };
 
-        // Disable CSS scroll-behavior for chat container when blocking
-        const disableSmoothScroll = () => {
-            if (!shouldBlock()) return;
-            const chatHistory = document.querySelector('#chat-history, .chat-history-scroll-container');
-            if (chatHistory && chatHistory.style.scrollBehavior !== 'auto') {
-                chatHistory.style.scrollBehavior = 'auto';
-                debugLog('Disabled CSS scroll-behavior');
-            }
-        };
-
-        // Run periodically to catch dynamically added elements
-        setInterval(disableSmoothScroll, 1000);
     }
 
     // ==================== SPA navigation handling ====================

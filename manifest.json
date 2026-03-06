@@ -7,8 +7,6 @@
   "permissions": [
     "notifications",
     "storage",
-    "activeTab",
-    "scripting",
     "sidePanel",
     "declarativeNetRequest",
     "declarativeNetRequestWithHostAccess",
@@ -40,6 +38,9 @@
       "js": [
         "constants.js",
         "lib/markdown-it.min.js",
+        "injector-shared.js",
+        "injector-timeline.js",
+        "injector-title-mode.js",
         "injector.js"
       ],
       "css": [
@@ -62,7 +63,7 @@
   ],
   "host_permissions": [
     "https://gemini.google.com/*",
-    "*://alkalimakersuite-pa.clients6.google.com/*"
+    "https://alkalimakersuite-pa.clients6.google.com/*"
   ],
   "declarative_net_request": {
     "rule_resources": [

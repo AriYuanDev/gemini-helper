@@ -12,6 +12,7 @@
 - [Technical Architecture](#technical-architecture)
 - [Core Implementation Notes](#core-implementation-notes)
 - [Permissions](#permissions)
+- [Manual Testing](#manual-testing)
 - [Changelog](#changelog)
 - [License](#license)
 - [Third-Party Libraries](#third-party-libraries)
@@ -122,8 +123,10 @@ graph TD
 ## Core Implementation Notes
 
 - `background.js` tracks in-flight Gemini requests via `chrome.webRequest`, gating completion notifications with duration thresholds and tab-focus checks.
-- `injector.js` handles timeline rendering, listen-button injection, markdown repair, and storage sync.
+- `injector-shared.js` holds shared selectors/utilities, `injector-timeline.js` owns timeline rendering/scanning, `injector-title-mode.js` manages tab title/default mode behavior, and `injector.js` keeps the main content-script orchestration.
 - `scroll-blocker.js` overrides scroll APIs and toggles Page Visibility overrides based on the scroll setting.
+- Notification gating is request-driven and keyed by `tabId + frameId`, so `all_frames` does not let one Gemini frame clobber another frame's generation state.
+- Content-script work is frame-aware: heavy UI, title, and mode logic run only in the primary Gemini frame; timeline and selector logic prefer structural DOM hooks and use text-based selectors only as fallback.
 - Shared constants live in `constants.js`, while `injector.css` centralizes styling so Chrome loads a single stylesheet.
 
 ---
@@ -132,13 +135,23 @@ graph TD
 
 - `notifications`: display desktop alerts when completions finish outside the tab.
 - `storage`: persist per-feature settings.
-- `activeTab` / `tabs`: inspect Gemini tabs before showing notifications.
-- `scripting`: inject scroll-blocker and helper scripts.
+- `tabs`: inspect Gemini tabs before showing notifications and reactivate the right Gemini tab from a notification.
 - `sidePanel`: register Gemini inside Chrome’s side panel.
 - `declarativeNetRequest` (+ host access): strip restrictive headers from extension-owned iframes.
 - `webRequest`: monitor Gemini API calls for completion detection.
 
-Host permissions: `https://gemini.google.com/*`, `*://alkalimakersuite-pa.clients6.google.com/*`.
+Host permissions: `https://gemini.google.com/*`, `https://alkalimakersuite-pa.clients6.google.com/*`.
+
+---
+
+## Manual Testing
+
+Use `/Users/zhaozeyi/Documents/gemini cli workspace/Gemini Reminder/TESTING.md` for a focused post-change regression pass covering scroll blocking, notifications, timeline, side panel, default mode, and settings persistence.
+
+Key maintenance checks after Gemini UI changes:
+- Verify notifications still fire from real `batchexecute` / `StreamGenerate` completions.
+- Verify timeline still prefers `[data-message-author-role]` messages before fallback selectors.
+- Verify mode switching still finds the visible mode trigger and mode options without relying on a single `data-test-id`.
 
 ---
 

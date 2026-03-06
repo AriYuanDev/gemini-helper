@@ -11,9 +11,6 @@ const G_SETTINGS = {
 const G_ACTIONS = {
     // --- Runtime messaging ---
     TOGGLE_SCROLL: 'toggleScroll',     // Toggle scroll blocker (Options -> Content)
-    TOGGLE_NOTIFY: 'toggleNotification', // Toggle notifications (Options -> Background)
-    SHOW_NOTIFY: 'showNotification',   // Request notification (Content -> Background)
-    GET_STATUS: 'getStatus',           // Fetch settings state (Options/Content -> Background)
 
     // --- Cross-world messaging (window.postMessage) ---
     MSG_SCROLL_TOGGLE: 'GEMINI_SCROLL_TOGGLE', // Tell MAIN world script to toggle

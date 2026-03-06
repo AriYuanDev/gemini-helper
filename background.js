@@ -17,14 +17,120 @@ const NOTIFICATION_CONFIG = {
 };
 
 const notificationUrlMap = new Map();
-const tabGenState = new Map(); // tabId -> { state: 'generating'|'idle', lastStartTime }
+const tabGenState = new Map(); // tabId:frameId -> { state: 'generating'|'idle', lastStartTime }
 const GEN_STATE_TTL = 5 * 60 * 1000; // 5 minutes
+const GEMINI_REQUEST_URLS = ['*://alkalimakersuite-pa.clients6.google.com/*', '*://gemini.google.com/*'];
 
 // ==================== webRequest listeners (background detection) ====================
 
 // Track ongoing requests
-const ongoingRequests = new Map(); // requestId -> { tabId, startTime }
+const ongoingRequests = new Map(); // requestId -> { tabId, frameId, startTime }
 const REQUEST_CLEANUP_THRESHOLD = 5 * 60 * 1000; // 5-minute cleanup
+
+function isGenerationRequestUrl(url = '') {
+    return url.includes('batchexecute') || url.includes('StreamGenerate');
+}
+
+function normalizeFrameId(frameId) {
+    return typeof frameId === 'number' && frameId >= 0 ? frameId : 0;
+}
+
+function getFrameStateKey(tabId, frameId) {
+    return `${tabId}:${normalizeFrameId(frameId)}`;
+}
+
+function getGenerationState(tabId, frameId) {
+    return tabGenState.get(getFrameStateKey(tabId, frameId));
+}
+
+function setGenerationState(tabId, frameId, state, lastStartTime = Date.now()) {
+    tabGenState.set(getFrameStateKey(tabId, frameId), { state, lastStartTime });
+}
+
+function clearGenerationStateForTab(tabId) {
+    const prefix = `${tabId}:`;
+    for (const key of tabGenState.keys()) {
+        if (key.startsWith(prefix)) {
+            tabGenState.delete(key);
+        }
+    }
+}
+
+function shouldNotifyForTrackedRequest(details, request) {
+    const duration = Date.now() - request.startTime;
+    const gate = getGenerationState(request.tabId, request.frameId);
+    const lastStartTime = gate?.lastStartTime || request.startTime;
+    const timingValid = Date.now() - lastStartTime <= GEN_STATE_TTL;
+
+    return {
+        duration,
+        gate: gate || { state: 'generating', lastStartTime },
+        shouldNotify: isGenerationRequestUrl(details.url) && duration > (G_CONSTANTS.GEN_DURATION_THRESHOLD || 1000) && timingValid
+    };
+}
+
+async function getBackgroundGeminiTab(tabId) {
+    try {
+        const tab = await chrome.tabs.get(tabId);
+        if (!tab?.url?.includes('gemini.google.com')) {
+            return null;
+        }
+
+        const currentWindow = await chrome.windows.get(tab.windowId);
+        if (tab.active && currentWindow.focused) {
+            console.log('[Gemini Helper] Page foreground, skip notification');
+            return null;
+        }
+
+        return tab;
+    } catch (error) {
+        console.log('[Gemini Helper] Failed to get tab info:', error);
+        return null;
+    }
+}
+
+function createNotification(type, message, url, sendResponse) {
+    chrome.storage.local.get([G_SETTINGS.NOTIFY_ENABLED], (result) => {
+        const notifyEnabled = result[G_SETTINGS.NOTIFY_ENABLED] !== false;
+        if (!notifyEnabled) {
+            if (sendResponse) sendResponse({ success: false, skipped: true });
+            return;
+        }
+
+        const config = NOTIFICATION_CONFIG[type] || NOTIFICATION_CONFIG.success;
+        const notificationId = `gemini-${Date.now()}`;
+
+        chrome.notifications.create(notificationId, {
+            type: 'basic',
+            iconUrl: config.iconUrl,
+            title: config.title,
+            message,
+            priority: 2
+        }, (id) => {
+            if (url) notificationUrlMap.set(id, url);
+            if (sendResponse) sendResponse({ success: true, notificationId: id });
+        });
+    });
+}
+
+async function handleTrackedRequest(details, notificationType, notificationMessage, logLabel) {
+    const request = ongoingRequests.get(details.requestId);
+    if (!request) return;
+
+    ongoingRequests.delete(details.requestId);
+
+    const { duration, gate, shouldNotify } = shouldNotifyForTrackedRequest(details, request);
+    if (!shouldNotify) return;
+
+    console.log(`[Gemini Helper] API request ${logLabel}:`, details.requestId, 'duration:', duration, 'ms');
+
+    const tab = await getBackgroundGeminiTab(request.tabId);
+    if (tab) {
+        createNotification(notificationType, notificationMessage, tab.url);
+    }
+
+    setGenerationState(request.tabId, request.frameId, 'idle', gate.lastStartTime);
+}
 
 // Periodically clean stale entries to avoid leaks
 setInterval(() => {
@@ -54,192 +160,72 @@ setInterval(() => {
 // Listen for request start
 chrome.webRequest.onBeforeRequest.addListener(
     (details) => {
-        // Only follow POST requests (generations are POST)
-        if (details.method === 'POST' && details.tabId > 0) {
+        if (details.method === 'POST' && details.tabId > 0 && isGenerationRequestUrl(details.url)) {
+            const frameId = normalizeFrameId(details.frameId);
             ongoingRequests.set(details.requestId, {
                 tabId: details.tabId,
+                frameId,
                 startTime: Date.now(),
                 url: details.url
             });
+            setGenerationState(details.tabId, frameId, 'generating');
             console.log('[Gemini Helper] API request started:', details.requestId);
         }
     },
-    { urls: ['*://alkalimakersuite-pa.clients6.google.com/*', '*://gemini.google.com/*'] },
+    { urls: GEMINI_REQUEST_URLS },
     []
 );
 
 // Listen for request completion (primary signal)
 chrome.webRequest.onCompleted.addListener(
-    async (details) => {
-        const request = ongoingRequests.get(details.requestId);
-        if (request) {
-            const duration = Date.now() - request.startTime;
-            ongoingRequests.delete(details.requestId);
-
-            // Only long-running requests against batchexecute or stream endpoints qualify
-            const isGenRequest = details.url.includes('batchexecute') || details.url.includes('StreamGenerate');
-
-            const gate = tabGenState.get(request.tabId);
-            const gateValid = gate && gate.state === 'generating' && (Date.now() - gate.lastStartTime <= GEN_STATE_TTL);
-
-            if (isGenRequest && duration > (G_CONSTANTS.GEN_DURATION_THRESHOLD || 1000) && gateValid) {
-                console.log('[Gemini Helper] API request completed:', details.requestId, 'duration:', duration, 'ms');
-
-                // Fetch current tab info
-                try {
-                    const tab = await chrome.tabs.get(request.tabId);
-
-                    // Ensure this is a Gemini page and the tab is backgrounded
-                    if (tab && tab.url && tab.url.includes('gemini.google.com')) {
-                        const window = await chrome.windows.get(tab.windowId);
-
-                        // Skip notifications when the tab/window is already active
-                        if (tab.active && window.focused) {
-                            console.log('[Gemini Helper] Page foreground, skip notification');
-                        } else {
-                            showNotification('success', 'Reply generated', tab.url);
-                        }
-                    }
-                } catch (e) {
-                    // Tab might have closed
-                    console.log('[Gemini Helper] Failed to get tab info:', e);
-                }
-
-                // Mark as idle after successful notification gate pass
-                tabGenState.set(request.tabId, { state: 'idle', lastStartTime: gate.lastStartTime });
-            }
-        }
-    },
-    { urls: ['*://alkalimakersuite-pa.clients6.google.com/*', '*://gemini.google.com/*'] },
+    (details) => handleTrackedRequest(details, 'success', 'Reply generated', 'completed'),
+    { urls: GEMINI_REQUEST_URLS },
     []
 );
 
 // Listen for request errors
 chrome.webRequest.onErrorOccurred.addListener(
-    async (details) => {
-        const request = ongoingRequests.get(details.requestId);
-        if (request) {
-            const duration = Date.now() - request.startTime;
-            ongoingRequests.delete(details.requestId);
-            console.log('[Gemini Helper] API request failed:', details.error);
-
-            const isGenRequest = details.url.includes('batchexecute') || details.url.includes('StreamGenerate');
-            const gate = tabGenState.get(request.tabId);
-            const gateValid = gate && gate.state === 'generating' && (Date.now() - gate.lastStartTime <= GEN_STATE_TTL);
-
-            if (isGenRequest && duration > (G_CONSTANTS.GEN_DURATION_THRESHOLD || 1000) && gateValid) {
-                try {
-                    const tab = await chrome.tabs.get(request.tabId);
-                    if (tab && tab.url && tab.url.includes('gemini.google.com')) {
-                        const window = await chrome.windows.get(tab.windowId);
-                        if (tab.active && window.focused) {
-                            console.log('[Gemini Helper] Page foreground, skip failure notification');
-                        } else {
-                            showNotification('error', 'Generation failed', tab.url);
-                        }
-                    }
-                } catch (e) {
-                    console.log('[Gemini Helper] Failed to get tab info:', e);
-                }
-
-                tabGenState.set(request.tabId, { state: 'idle', lastStartTime: gate.lastStartTime });
-            }
-        }
+    (details) => {
+        console.log('[Gemini Helper] API request failed:', details.error);
+        return handleTrackedRequest(details, 'error', 'Generation failed', 'failed');
     },
-    { urls: ['*://alkalimakersuite-pa.clients6.google.com/*', '*://gemini.google.com/*'] },
+    { urls: GEMINI_REQUEST_URLS },
     []
 );
 
 // ==================== Message Handling ====================
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    // 1. Show notification
-    if (message.action === G_ACTIONS.SHOW_NOTIFY) {
-        chrome.storage.local.get([G_SETTINGS.NOTIFY_ENABLED], (result) => {
-            const notifyEnabled = result[G_SETTINGS.NOTIFY_ENABLED] !== false;
-            if (!notifyEnabled) {
-                sendResponse({ success: false, skipped: true });
-                return;
-            }
-
-            const config = NOTIFICATION_CONFIG[message.type] || NOTIFICATION_CONFIG.success;
-            const notificationId = `gemini-${Date.now()}`;
-
-            chrome.notifications.create(notificationId, {
-                type: 'basic',
-                iconUrl: config.iconUrl,
-                title: config.title,
-                message: message.message || 'Reply generated',
-                priority: 2
-            }, (id) => {
-                if (message.url) notificationUrlMap.set(id, message.url);
-                sendResponse({ success: true, notificationId: id });
-            });
-        });
-        return true; // async response
-    }
-
-    // 2. Status query
-    if (message.action === G_ACTIONS.GET_STATUS) {
-        chrome.storage.local.get([G_SETTINGS.SCROLL_ENABLED, G_SETTINGS.NOTIFY_ENABLED], (result) => {
-            sendResponse({
-                [G_SETTINGS.SCROLL_ENABLED]: result[G_SETTINGS.SCROLL_ENABLED] !== false,
-                [G_SETTINGS.NOTIFY_ENABLED]: result[G_SETTINGS.NOTIFY_ENABLED] !== false
-            });
-        });
-        return true;
-    }
-
-    // 3. Timeline update (respond to avoid errors if no listeners)
+    // Timeline update (respond to avoid errors if no listeners)
     if (message.action === G_ACTIONS.TIMELINE_UPDATE) {
         sendResponse({ success: true });
-        return true;
+        return false;
     }
 
-    // 4. Generation gating
+    // Generation gating
     if (message.action === G_ACTIONS.GEN_STARTED) {
         const tabId = sender?.tab?.id;
         if (typeof tabId === 'number') {
-            tabGenState.set(tabId, { state: 'generating', lastStartTime: Date.now() });
+            setGenerationState(tabId, sender.frameId, 'generating');
         }
         sendResponse({ success: true });
-        return true;
+        return false;
     }
+
     if (message.action === G_ACTIONS.GEN_FINISHED) {
         const tabId = sender?.tab?.id;
         if (typeof tabId === 'number') {
-            const existing = tabGenState.get(tabId);
-            tabGenState.set(tabId, {
-                state: 'idle',
-                lastStartTime: existing?.lastStartTime || Date.now()
-            });
+            const existing = getGenerationState(tabId, sender.frameId);
+            setGenerationState(tabId, sender.frameId, 'idle', existing?.lastStartTime || Date.now());
         }
         sendResponse({ success: true });
-        return true;
+        return false;
     }
+
+    return false;
 });
 
 // ==================== Helpers ====================
-
-function showNotification(type, message, url) {
-    chrome.storage.local.get([G_SETTINGS.NOTIFY_ENABLED], (result) => {
-        const notifyEnabled = result[G_SETTINGS.NOTIFY_ENABLED] !== false;
-        if (!notifyEnabled) return;
-
-        const config = NOTIFICATION_CONFIG[type] || NOTIFICATION_CONFIG.success;
-        const notificationId = `gemini-${Date.now()}`;
-
-        chrome.notifications.create(notificationId, {
-            type: 'basic',
-            iconUrl: config.iconUrl,
-            title: config.title,
-            message: message,
-            priority: 2
-        }, (id) => {
-            if (url) notificationUrlMap.set(id, url);
-        });
-    });
-}
 
 // ==================== Notification Click Handling ====================
 
@@ -265,15 +251,20 @@ chrome.notifications.onClosed.addListener((notificationId) => {
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
-    tabGenState.delete(tabId);
+    clearGenerationStateForTab(tabId);
 });
 
 // ==================== Install Events ====================
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
+    if (details.reason !== 'install') {
+        return;
+    }
+
     chrome.storage.local.set({
         [G_SETTINGS.SCROLL_ENABLED]: true,
-        [G_SETTINGS.NOTIFY_ENABLED]: true
+        [G_SETTINGS.NOTIFY_ENABLED]: true,
+        [G_SETTINGS.DEFAULT_MODE]: 'disabled'
     });
     console.log('[Gemini Helper] Extension installed, default settings initialized');
 });
