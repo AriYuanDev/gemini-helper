@@ -44,7 +44,16 @@
                 '.model-response-text',
                 'user-query'
             ],
-            ACTION_BAR: '.message-actions, [data-test-id="message-actions"], [data-test-id="message-actions-container"], [data-test-id="message-actions-buttons"], [role="toolbar"]',
+            ACTION_BAR: [
+                '.message-actions',
+                '[data-test-id="message-actions"]',
+                '[data-test-id="message-actions-container"]',
+                '[data-test-id="message-actions-buttons"]',
+                '[role="toolbar"]'
+            ],
+            ACTION_BAR_EXTRA: [
+                '.more-menu-button-container'
+            ],
             THREE_DOTS_BUTTON: [
                 'button[data-test-id="more-menu-button"]',
                 'button[data-testid="more-menu-button"]',
@@ -136,6 +145,13 @@
             thinking: ['thinking', 'think'],
             pro: ['pro']
         },
+        CONVERSATION_ID_ATTRIBUTES: [
+            'data-conversation-id',
+            'data-id',
+            'data-conversation-key',
+            'data-test-id',
+            'data-testid'
+        ],
         ERROR_KEYWORDS: G_CONSTANTS.ERROR_KEYWORDS || ['error', 'failed']
     };
 
@@ -204,6 +220,24 @@
             });
 
             return results;
+        },
+
+        replaceSelectorTokens(selectors, replacements = {}) {
+            const selectorList = Array.isArray(selectors) ? selectors : [selectors];
+            return selectorList.map((selector) => {
+                if (!selector) return selector;
+
+                return Object.entries(replacements).reduce((output, [token, value]) => {
+                    return output.replaceAll(token, value);
+                }, selector);
+            });
+        },
+
+        getActionBarSelectors(extraSelectors = []) {
+            return [
+                ...CONFIG.SELECTORS.ACTION_BAR,
+                ...extraSelectors
+            ];
         },
 
         normalizeText(text) {
@@ -310,8 +344,90 @@
                     console.error('[Gemini Helper] Exception while sending message:', e);
                 }
             }
+        },
+
+        findModeMenuButton(root = document) {
+            return this.queryFirst(CONFIG.SELECTORS.MODE_MENU_BUTTON, root);
+        },
+
+        findModeOption(mode, root = document) {
+            const labels = CONFIG.MODE_LABELS[mode] || [mode];
+            const modeSelectors = this.replaceSelectorTokens(CONFIG.SELECTORS.MODE_OPTION, {
+                '%MODE%': mode
+            });
+
+            const directMatch = this.queryFirst(
+                modeSelectors.filter((selector) => selector.includes(`option-${mode}`)),
+                root
+            );
+            if (directMatch) return directMatch;
+
+            return this.queryAll(modeSelectors, root).find((element) => {
+                if (!this.isElementVisible(element)) return false;
+
+                const text = this.normalizeText(element.textContent).toLowerCase();
+                const meta = [
+                    element.getAttribute('data-test-id') || '',
+                    element.getAttribute('data-testid') || '',
+                    element.getAttribute('aria-label') || ''
+                ].join(' ').toLowerCase();
+
+                return labels.some((label) => text.includes(label) || meta.includes(label));
+            }) || null;
         }
     };
+
+    const NavigationWatcher = (() => {
+        const listeners = new Set();
+        let intervalId = null;
+        let currentUrl = location.href;
+
+        function notify(nextUrl, previousUrl) {
+            listeners.forEach((listener) => {
+                try {
+                    listener(nextUrl, previousUrl);
+                } catch (error) {
+                    console.error('[Gemini Helper] Navigation listener failed:', error);
+                }
+            });
+        }
+
+        function poll() {
+            const nextUrl = location.href;
+            if (nextUrl === currentUrl) return;
+
+            const previousUrl = currentUrl;
+            currentUrl = nextUrl;
+            notify(nextUrl, previousUrl);
+        }
+
+        function start() {
+            if (intervalId || listeners.size === 0) return;
+            intervalId = setInterval(poll, 500);
+        }
+
+        function stop() {
+            if (intervalId && listeners.size === 0) {
+                clearInterval(intervalId);
+                intervalId = null;
+            }
+        }
+
+        return {
+            subscribe(listener) {
+                listeners.add(listener);
+                start();
+                return () => this.unsubscribe(listener);
+            },
+            unsubscribe(listener) {
+                listeners.delete(listener);
+                stop();
+            },
+            currentUrl() {
+                return currentUrl;
+            }
+        };
+    })();
 
     const TAB_TITLE_IGNORE_LIST = ['Gemini', 'Gemini Advanced', 'Chats', 'New Chat'];
     const ROUTE_TITLE_RULES = [
@@ -348,6 +464,7 @@
         CONFIG,
         MODE_LABELS: CONFIG.MODE_LABELS,
         Utils,
+        NavigationWatcher,
         TAB_TITLE_IGNORE_LIST,
         ROUTE_TITLE_RULES,
         DEFAULT_ROUTE_TITLE,

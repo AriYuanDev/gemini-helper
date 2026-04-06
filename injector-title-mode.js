@@ -9,6 +9,7 @@
         Utils,
         CONFIG,
         MODE_LABELS,
+        NavigationWatcher,
         ROUTE_TITLE_RULES,
         DEFAULT_ROUTE_TITLE,
         extractConversationTitleFromPage
@@ -19,11 +20,11 @@
             this.domPreferredTitle = '';
             this.fallbackTitle = '';
             this.lastAppliedTitle = '';
-            this.lastUrl = location.href;
             this.observer = null;
             this.isEnforcing = false;
             this.intervalId = null;
             this.isDestroyed = false;
+            this.unsubscribeNavigation = null;
         }
 
         init() {
@@ -37,6 +38,10 @@
             }
 
             this._syncDomTitle();
+
+            if (!this.unsubscribeNavigation) {
+                this.unsubscribeNavigation = NavigationWatcher.subscribe(this._handleRouteChange.bind(this));
+            }
 
             // Periodic Heartbeat Check (Crucial for aggressive SPAs)
             this.intervalId = setInterval(() => {
@@ -67,6 +72,14 @@
             this._enforce();
         }
 
+        _handleRouteChange() {
+            console.log('[Gemini Helper] Route changed, clearing title cache:', location.pathname);
+            this.domPreferredTitle = '';
+            this.fallbackTitle = '';
+            this.lastAppliedTitle = '';
+            this._enforce();
+        }
+
         _getRouteFallbackTitle() {
             const path = location.pathname.toLowerCase();
 
@@ -76,16 +89,6 @@
             }
 
             return DEFAULT_ROUTE_TITLE;
-        }
-
-        _syncRouteState() {
-            if (location.href === this.lastUrl) return;
-
-            console.log('[Gemini Helper] Route changed, clearing title cache:', location.pathname);
-            this.lastUrl = location.href;
-            this.domPreferredTitle = '';
-            this.fallbackTitle = '';
-            this.lastAppliedTitle = '';
         }
 
         _resolveTargetTitle() {
@@ -111,7 +114,6 @@
         }
 
         _enforce() {
-            this._syncRouteState();
             this._syncDomTitle();
 
             const { title: targetTitle, source } = this._resolveTargetTitle();
@@ -141,6 +143,10 @@
             if (window.geminiTitleMonitor === this) {
                 window.geminiTitleMonitor = null;
             }
+            if (this.unsubscribeNavigation) {
+                this.unsubscribeNavigation();
+                this.unsubscribeNavigation = null;
+            }
         }
     }
 
@@ -152,9 +158,8 @@
             this.applied = false;
             this.maxRetries = 20;
             this.retryInterval = 500;
-            this.lastUrl = location.href;
-            this._urlCheckInterval = null;
             this._storageListener = null;
+            this.unsubscribeNavigation = null;
         }
 
         init() {
@@ -180,14 +185,13 @@
         _setTargetMode(mode, { immediate = false } = {}) {
             this.targetMode = this._isModeEnabled(mode) ? mode : null;
             this.applied = false;
-            this.lastUrl = location.href;
 
             if (!this.targetMode) {
-                this._stopWatchingNavigation();
+                this._unsubscribeNavigation();
                 return;
             }
 
-            this._watchNavigation();
+            this._subscribeNavigation();
             if (immediate) {
                 this._scheduleSwitch();
             }
@@ -200,34 +204,27 @@
             }, delay);
         }
 
-        _watchNavigation() {
-            if (this._urlCheckInterval) return;
+        _subscribeNavigation() {
+            if (this.unsubscribeNavigation) return;
 
-            this._urlCheckInterval = setInterval(() => {
-                if (location.href !== this.lastUrl) {
-                    this.lastUrl = location.href;
-                    this.applied = false;
-                    if (this.targetMode) {
-                        this._scheduleSwitch(1000);
-                    }
+            this.unsubscribeNavigation = NavigationWatcher.subscribe(() => {
+                this.applied = false;
+                if (this.targetMode) {
+                    this._scheduleSwitch(1000);
                 }
-            }, 500);
+            });
         }
 
-        _stopWatchingNavigation() {
-            if (!this._urlCheckInterval) return;
-
-            clearInterval(this._urlCheckInterval);
-            this._urlCheckInterval = null;
+        _unsubscribeNavigation() {
+            if (!this.unsubscribeNavigation) return;
+            this.unsubscribeNavigation();
+            this.unsubscribeNavigation = null;
         }
 
         _waitAndSwitch(attempt) {
             if (!this.targetMode || this.applied || attempt >= this.maxRetries) return;
 
-            const button = Utils.queryFirst([
-                '[data-test-id="bard-mode-menu-button"]',
-                '[data-testid="bard-mode-menu-button"]'
-            ]);
+            const button = Utils.findModeMenuButton();
             if (!button || !Utils.isElementVisible(button)) {
                 setTimeout(() => this._waitAndSwitch(attempt + 1), this.retryInterval);
                 return;
@@ -248,10 +245,7 @@
         _selectMode(attempt) {
             if (!this.targetMode) return;
 
-            const option = Utils.queryFirst([
-                `[data-test-id="bard-mode-option-${this.targetMode}"]`,
-                `[data-testid="bard-mode-option-${this.targetMode}"]`
-            ]);
+            const option = Utils.findModeOption(this.targetMode);
             if (option && Utils.isElementVisible(option)) {
                 option.click();
                 this.applied = true;
@@ -266,7 +260,7 @@
 
         destroy() {
             this.applied = true;
-            this._stopWatchingNavigation();
+            this._unsubscribeNavigation();
 
             if (this._storageListener && Utils.isContextValid()) {
                 chrome.storage.onChanged.removeListener(this._storageListener);

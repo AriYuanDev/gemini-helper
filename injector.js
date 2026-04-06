@@ -349,16 +349,20 @@
             return Utils.normalizeText(row?.innerText || '').split('\n')[0] || '';
         }
 
+        _getConversationAnchor(row) {
+            return row?.matches('a[href]') ? row : row?.querySelector('a[href]');
+        }
+
+        _getConversationDataId(row) {
+            return CONFIG.CONVERSATION_ID_ATTRIBUTES
+                .map((name) => row?.getAttribute(name))
+                .find(Boolean) || '';
+        }
+
         _getConversationIdentity(row, index) {
-            const anchor = row.matches('a[href]') ? row : row.querySelector('a[href]');
+            const anchor = this._getConversationAnchor(row);
             const href = anchor?.getAttribute('href') || '';
-            const dataId = [
-                'data-conversation-id',
-                'data-id',
-                'data-conversation-key',
-                'data-test-id',
-                'data-testid'
-            ].map((name) => row.getAttribute(name)).find(Boolean) || '';
+            const dataId = this._getConversationDataId(row);
             const title = this._getConversationTitle(row);
             const key = href || dataId || `${title}::${index}`;
 
@@ -800,20 +804,14 @@
 
             if (snapshot.href) {
                 const hrefMatch = rows.find((row) => {
-                    const anchor = row.matches('a[href]') ? row : row.querySelector('a[href]');
+                    const anchor = this._getConversationAnchor(row);
                     return anchor?.getAttribute('href') === snapshot.href;
                 });
                 if (hrefMatch) return hrefMatch;
             }
 
             if (snapshot.dataId) {
-                const dataMatch = rows.find((row) => [
-                    'data-conversation-id',
-                    'data-id',
-                    'data-conversation-key',
-                    'data-test-id',
-                    'data-testid'
-                ].some((name) => row.getAttribute(name) === snapshot.dataId));
+                const dataMatch = rows.find((row) => this._getConversationDataId(row) === snapshot.dataId);
                 if (dataMatch) return dataMatch;
             }
 
@@ -1135,7 +1133,9 @@
         // --- Listen Button Injection Logic ---
 
         _injectListenButtons() {
-            const actionBars = document.querySelectorAll('.message-actions, [data-test-id="message-actions"], [data-test-id="message-actions-container"], [data-test-id="message-actions-buttons"], .more-menu-button-container, [role="toolbar"]');
+            const actionBars = Utils.queryAll(
+                Utils.getActionBarSelectors(CONFIG.SELECTORS.ACTION_BAR_EXTRA)
+            );
             actionBars.forEach(bar => {
                 // Skip nested injection
                 if (bar.parentElement && bar.parentElement.closest('[data-gemini-helper-processed]')) return;
