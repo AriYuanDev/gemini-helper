@@ -2,7 +2,7 @@
 
 > Chrome extension that supercharges Google Gemini with completion notifications, scroll control, a floating timeline, side-panel shortcuts, and other productivity boosts.
 
-![Version](https://img.shields.io/badge/version-1.9.1-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
+![Version](https://img.shields.io/badge/version-2.0.0-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
 
 ## 📋 Table of Contents
 
@@ -78,7 +78,7 @@ Right-click the extension icon → **Options**:
 
 ### 5. Bulk Delete Controller (introduced in v2.0.0)
 - Hover over the conversation sidebar to reveal the **Bulk Delete Toolbar**.
-- Click checkboxes on individual rows or use **Select All** to mark visible chats.
+- Click checkboxes on individual rows or use **Select visible** to mark the chats currently visible in the sidebar.
 - Click **Delete Selected** to start the automated cleanup process. The helper will walk through each chat, opening its menu and confirming deletion for you.
 
 ---
@@ -159,7 +159,7 @@ Use [TESTING.md](TESTING.md) for a focused post-change regression pass covering 
 
 Current test status:
 - Manual regression coverage exists in `TESTING.md`.
-- No dedicated smoke-test script is included in this repository today.
+- `node scripts/smoke-test.mjs` provides an automated smoke check around `web-ext lint`.
 - No automated browser test suite is included today.
 - No Playwright, Puppeteer, or Selenium harness is configured in this repository today.
 

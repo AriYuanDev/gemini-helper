@@ -13,15 +13,15 @@ Thanks for contributing to Gemini Helper.
 
 - Keep changes focused on one purpose.
 - Update `README.md`, `TESTING.md`, or other user-facing docs when behavior or maintenance expectations change.
-- Run `web-ext lint --source-dir .` if `web-ext` is available in your environment.
+- Run `node scripts/smoke-test.mjs`.
 - Run the manual regression checklist in `TESTING.md`.
 
 ## Test Status
 
-This repository currently relies on manual regression checks.
+This repository uses a small automated smoke check plus manual regression.
 
-- `TESTING.md` is the primary post-change checklist.
-- No dedicated smoke-test script is included today.
+- `node scripts/smoke-test.mjs` is the primary automated preflight check.
+- `TESTING.md` is the primary manual regression checklist.
 - No automated browser test harness is included today.
 
 ## Pull Request Guidelines

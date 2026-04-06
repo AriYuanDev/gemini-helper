@@ -589,38 +589,64 @@
             if (!this.toolbar) return;
 
             const count = this.selectedConversationKeys.size;
-            const status = this.status.message
-                ? `<span class="gemini-helper-bulk-delete-status gemini-helper-bulk-delete-status-${this.status.tone}">${this._escapeHtml(this.status.message)}</span>`
-                : '';
+            const actions = document.createElement('div');
 
             if (!this.selectionMode) {
-                this.toolbar.innerHTML = `
-                    <div class="gemini-helper-bulk-delete-actions gemini-helper-bulk-delete-actions-idle">
-                        <button type="button" class="gemini-helper-bulk-delete-btn gemini-helper-bulk-delete-btn-primary" data-action="enter">Batch delete</button>
-                        ${status}
-                    </div>
-                `;
+                actions.className = 'gemini-helper-bulk-delete-actions gemini-helper-bulk-delete-actions-idle';
+                actions.appendChild(this._createToolbarButton('Batch delete', 'enter', {
+                    extraClass: 'gemini-helper-bulk-delete-btn-primary'
+                }));
+                const idleStatus = this._createToolbarStatus();
+                if (idleStatus) actions.appendChild(idleStatus);
+                this.toolbar.replaceChildren(actions);
                 return;
             }
 
-            this.toolbar.innerHTML = `
-                <div class="gemini-helper-bulk-delete-actions gemini-helper-bulk-delete-actions-active">
-                    <span class="gemini-helper-bulk-delete-count">${count} selected</span>
-                    <button type="button" class="gemini-helper-bulk-delete-btn" data-action="select-visible" ${this.isDeleting ? 'disabled' : ''}>Select visible</button>
-                    <button type="button" class="gemini-helper-bulk-delete-btn" data-action="cancel" ${this.isDeleting ? 'disabled' : ''}>Cancel</button>
-                    <button type="button" class="gemini-helper-bulk-delete-btn gemini-helper-bulk-delete-btn-danger" data-action="delete-selected" ${(count === 0 || this.isDeleting) ? 'disabled' : ''}>${this.isDeleting ? 'Deleting…' : 'Delete selected'}</button>
-                    ${status}
-                </div>
-            `;
+            actions.className = 'gemini-helper-bulk-delete-actions gemini-helper-bulk-delete-actions-active';
+
+            const countLabel = document.createElement('span');
+            countLabel.className = 'gemini-helper-bulk-delete-count';
+            countLabel.textContent = `${count} selected`;
+            actions.appendChild(countLabel);
+
+            actions.appendChild(this._createToolbarButton('Select visible', 'select-visible', {
+                disabled: this.isDeleting
+            }));
+            actions.appendChild(this._createToolbarButton('Cancel', 'cancel', {
+                disabled: this.isDeleting
+            }));
+            actions.appendChild(this._createToolbarButton(
+                this.isDeleting ? 'Deleting…' : 'Delete selected',
+                'delete-selected',
+                {
+                    disabled: count === 0 || this.isDeleting,
+                    extraClass: 'gemini-helper-bulk-delete-btn-danger'
+                }
+            ));
+
+            const activeStatus = this._createToolbarStatus();
+            if (activeStatus) actions.appendChild(activeStatus);
+
+            this.toolbar.replaceChildren(actions);
         }
 
-        _escapeHtml(text) {
-            return String(text || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
+        _createToolbarButton(label, action, { disabled = false, extraClass = '' } = {}) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = `gemini-helper-bulk-delete-btn ${extraClass}`.trim();
+            button.dataset.action = action;
+            button.disabled = disabled;
+            button.textContent = label;
+            return button;
+        }
+
+        _createToolbarStatus() {
+            if (!this.status.message) return null;
+
+            const status = document.createElement('span');
+            status.className = `gemini-helper-bulk-delete-status gemini-helper-bulk-delete-status-${this.status.tone}`;
+            status.textContent = this.status.message;
+            return status;
         }
 
         _setStatus(message, tone = 'info', duration = 4500) {

@@ -5,7 +5,7 @@ Describe the main change and the user-visible impact.
 ## Testing
 
 - [ ] Manual regression checklist in `TESTING.md`
-- [ ] `web-ext lint --source-dir .` if available
+- [ ] `node scripts/smoke-test.mjs`
 
 ## Risk Notes
 

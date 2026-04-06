@@ -1,4 +1,11 @@
-# Manual Regression Checklist
+# Testing Guide
+
+## Automated Smoke Check
+
+- Run `node scripts/smoke-test.mjs`.
+- The smoke check wraps `web-ext lint` and classifies findings for this Chrome-only MV3 extension.
+- Firefox-only compatibility findings are reported but do not fail the smoke check.
+- Any new actionable lint finding fails the smoke check.
 
 ## Setup
 - Load the unpacked extension in `chrome://extensions`.

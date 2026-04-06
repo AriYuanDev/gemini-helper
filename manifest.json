@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Gemini Helper",
-  "version": "1.9.1",
+  "version": "2.0.0",
   "description": "Gemini enhancements: quick read-aloud, completion alerts, scroll blocker, floating shortcuts, side panel, timeline, and default mode picker",
   "author": "Gemini Helper",
   "permissions": [
