@@ -734,7 +734,7 @@
 
             const selected = this._collectSelectedConversations();
             if (selected.length === 0) {
-                this._setStatus('Select at least one conversation.', 'warning');
+                this._setStatus('⚠ Please select at least one conversation first.', 'warning');
                 return;
             }
 
@@ -742,7 +742,7 @@
             if (!confirmed) return;
 
             this.isDeleting = true;
-            this._setStatus(`Deleting ${selected.length} conversation${selected.length === 1 ? '' : 's'}...`, 'info', 0);
+            this._setStatus(`Deleting ${selected.length} conversation${selected.length === 1 ? '' : 's'}…`, 'info', 0);
             this.sync();
 
             let successCount = 0;
@@ -778,14 +778,14 @@
             if (failed.length === 0) {
                 this._exitSelectionMode();
                 this.sync();
-                this._setStatus(`Deleted ${successCount} conversation${successCount === 1 ? '' : 's'}.`, 'success');
+                this._setStatus(`✓ ${successCount} conversation${successCount === 1 ? '' : 's'} deleted.`, 'success');
                 return;
             }
 
             this.selectionMode = true;
             this.selectedConversationKeys = new Set(failed.map((item) => item.key));
             this.sync();
-            this._setStatus(`Deleted ${successCount}; ${failed.length} failed.`, successCount > 0 ? 'warning' : 'error', 7000);
+            this._setStatus(`${successCount > 0 ? '✓ ' + successCount + ' deleted, ' : ''}${failed.length} failed — please retry.`, successCount > 0 ? 'warning' : 'error', 7000);
         }
 
         async _deleteConversation(snapshot) {

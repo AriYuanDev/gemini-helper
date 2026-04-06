@@ -2,7 +2,7 @@
 
 > Chrome extension that supercharges Google Gemini with completion notifications, scroll control, a floating timeline, side-panel shortcuts, and other productivity boosts.
 
-![Version](https://img.shields.io/badge/version-2.0.0-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
+![Version](https://img.shields.io/badge/version-2.0.1-blue.svg) ![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)
 
 ## 📋 Table of Contents
 
@@ -171,6 +171,11 @@ Key maintenance checks after Gemini UI changes:
 ---
 
 ## Changelog
+
+### v2.0.1 (2026-04-06)
+- 🎨 Refined the extension UI system across Options, side panel, timeline, and floating controls for a cleaner, more consistent product feel.
+- 🧭 Simplified the side panel chrome to avoid duplicate in-panel headings and preserve more room for Gemini itself.
+- 🗑️ Polished bulk-delete status messaging and action styling for clearer feedback during multi-chat cleanup.
 
 ### v2.0.0 (2026-03-06)
 - ✨ Added Sidebar Bulk Delete: Introduces a powerful controller to batch-select and delete multiple conversations from the Gemini sidebar.

@@ -6,97 +6,87 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gemini</title>
     <style>
+        /* ====== Design System Tokens ====== */
         :root {
             color-scheme: light dark;
-            --panel-bg: rgba(255, 255, 255, 0.8);
-            --panel-border: rgba(15, 23, 42, 0.12);
-            --panel-shadow: 0 20px 60px rgba(15, 23, 42, 0.25);
-            --icon-color: #0f172a;
+
+            --sp-bg: #f8f9fb;
+            --sp-bar-bg: #ffffff;
+            --sp-bar-border: rgba(0, 0, 0, 0.06);
+            --sp-text: #111827;
+            --sp-text-muted: #6b7280;
+            --sp-accent: #3b82f6;
+            --sp-hover: rgba(0, 0, 0, 0.04);
+            --sp-active: rgba(0, 0, 0, 0.08);
+            --sp-icon: #374151;
         }
 
         @media (prefers-color-scheme: dark) {
             :root {
-                --panel-bg: rgba(15, 23, 42, 0.65);
-                --panel-border: rgba(148, 163, 184, 0.25);
-                --panel-shadow: 0 25px 70px rgba(2, 6, 23, 0.8);
-                --icon-color: #e2e8f0;
+                --sp-bg: #0c0f17;
+                --sp-bar-bg: #151922;
+                --sp-bar-border: rgba(255, 255, 255, 0.06);
+                --sp-text: #f1f5f9;
+                --sp-text-muted: #94a3b8;
+                --sp-accent: #60a5fa;
+                --sp-hover: rgba(255, 255, 255, 0.06);
+                --sp-active: rgba(255, 255, 255, 0.10);
+                --sp-icon: #cbd5e1;
             }
         }
 
+        /* ====== Reset ====== */
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
         }
 
-        html,
-        body {
+        html, body {
             width: 100%;
             height: 100%;
             overflow: hidden;
-            position: relative;
-            font-family: 'Google Sans', 'Segoe UI', Roboto, sans-serif;
-            background: radial-gradient(circle at 0% 0%, rgba(96, 165, 250, 0.25) 0%, transparent 40%),
-                radial-gradient(circle at 100% 0%, rgba(248, 250, 252, 0.4) 0%, transparent 45%),
-                #f8fafc;
-        }
-
-        body::after {
-            content: "";
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            background: radial-gradient(circle at 50% 120%, rgba(37, 99, 235, 0.25), transparent 50%);
-            opacity: 0.4;
-        }
-
-        @media (prefers-color-scheme: dark) {
-
-            html,
-            body {
-                background: radial-gradient(circle at 0% 0%, rgba(59, 130, 246, 0.28) 0%, transparent 45%),
-                    radial-gradient(circle at 100% 0%, rgba(15, 23, 42, 0.65) 0%, transparent 40%),
-                    #020617;
-            }
-
-            body::after {
-                background: radial-gradient(circle at 40% 110%, rgba(79, 70, 229, 0.55), transparent 55%);
-                opacity: 0.5;
-            }
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--sp-bg);
+            color: var(--sp-text);
         }
 
         #refresh-btn {
             position: absolute;
-            top: 18px;
-            right: 18px;
+            top: 12px;
+            right: 12px;
             z-index: 2;
-            background-color: var(--panel-bg);
-            border: 1px solid var(--panel-border);
-            box-shadow: var(--panel-shadow);
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            border: none;
+            background: var(--sp-bar-bg);
             cursor: pointer;
-            padding: 12px;
-            border-radius: 999px;
             display: flex;
             align-items: center;
             justify-content: center;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-            backdrop-filter: blur(16px);
+            color: var(--sp-icon);
+            transition: background 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+            flex-shrink: 0;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
         }
 
         #refresh-btn:hover {
-            transform: translateY(-2px) scale(1.02);
+            background: var(--sp-hover);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
         }
 
         #refresh-btn:active {
+            background: var(--sp-active);
             transform: scale(0.96);
         }
 
         #refresh-btn svg {
-            fill: var(--icon-color);
+            fill: currentColor;
         }
 
         .spinning svg {
-            animation: spin 0.6s linear;
+            animation: spin 0.5s linear;
         }
 
         @keyframes spin {
@@ -105,19 +95,19 @@
             }
         }
 
+        /* ====== Iframe ====== */
         iframe {
             width: 100%;
             height: 100%;
             border: none;
-            position: relative;
-            z-index: 1;
+            display: block;
         }
     </style>
 </head>
 
 <body>
-    <button id="refresh-btn" title="Refresh Gemini">
-        <svg xmlns="http://www.w3.org/2000/svg" height="20" viewBox="0 -960 960 960" width="20">
+    <button id="refresh-btn" title="Refresh Gemini" aria-label="Refresh Gemini">
+        <svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16">
             <path
                 d="M480-160q-134 0-227-93t-93-227q0-134 93-227t227-93q69 0 132 28.5T720-690v-110h80v280H520v-80h168q-32-56-87.5-88T480-720q-100 0-170 70t-70 170q0 100 70 170t170 70q77 0 139-44t87-116h84q-28 106-114 173t-196 67Z" />
         </svg>
