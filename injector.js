@@ -225,6 +225,39 @@
             this.boundToolbarClick = this._handleToolbarClick.bind(this);
         }
 
+        _isDebugEnabled() {
+            return Boolean(window.__GEMINI_HELPER_DEBUG_BULK_DELETE__);
+        }
+
+        _debugLog(label, payload) {
+            if (!this._isDebugEnabled()) return;
+            console.log(`[Gemini Helper][BulkDelete] ${label}`, payload);
+        }
+
+        _describeIdentity(identity) {
+            if (!identity) return null;
+            return {
+                key: identity.key || '',
+                title: identity.title || '',
+                href: identity.href || '',
+                dataId: identity.dataId || '',
+                index: typeof identity.index === 'number' ? identity.index : null
+            };
+        }
+
+        _describeRow(row, index = null) {
+            if (!row) return null;
+
+            const identity = this._getConversationIdentity(row, index);
+            return {
+                ...this._describeIdentity(identity),
+                isConnected: !!row.isConnected,
+                text: this._getConversationTitle(row),
+                tagName: row.tagName,
+                className: typeof row.className === 'string' ? row.className : ''
+            };
+        }
+
         init() {
             if (!Utils.isPrimaryGeminiFrame()) return;
             document.addEventListener('click', this.boundDocumentClick, true);
@@ -716,18 +749,26 @@
             const failed = [];
 
             for (const snapshot of selected) {
+                this._debugLog('delete-start', this._describeIdentity(snapshot));
                 const deleted = await this._deleteConversation(snapshot);
                 if (deleted) {
                     successCount += 1;
                     this.selectedConversationKeys.delete(snapshot.key);
+                    this._debugLog('delete-success', this._describeIdentity(snapshot));
                 } else {
                     const currentRow = this._findConversationRowBySnapshot(snapshot);
                     if (currentRow) {
                         const list = this._getConversationList();
                         const rows = this._getConversationRows(list);
-                        failed.push(this._getConversationIdentity(currentRow, rows.indexOf(currentRow)));
+                        const failedIdentity = this._getConversationIdentity(currentRow, rows.indexOf(currentRow));
+                        failed.push(failedIdentity);
+                        this._debugLog('delete-failed-rematched', {
+                            snapshot: this._describeIdentity(snapshot),
+                            rematched: this._describeIdentity(failedIdentity)
+                        });
                     } else {
                         failed.push(snapshot);
+                        this._debugLog('delete-failed-no-rematch', this._describeIdentity(snapshot));
                     }
                 }
             }
@@ -750,6 +791,11 @@
         async _deleteConversation(snapshot) {
             const row = this._findConversationRowBySnapshot(snapshot);
             if (!row) return false;
+
+            this._debugLog('delete-row-found', {
+                snapshot: this._describeIdentity(snapshot),
+                row: this._describeRow(row, snapshot.index)
+            });
 
             row.scrollIntoView({ block: 'nearest' });
 
@@ -788,15 +834,40 @@
 
             confirmButton.click();
 
+            let lastSeenSignature = '';
             const removed = await this._waitFor(() => {
-                const nextRow = this._findConversationRowBySnapshot(snapshot);
+                const nextRow = this._findConversationRowBySnapshot(snapshot, { allowTitleFallback: false });
+                if (nextRow) {
+                    const nextIdentity = this._getConversationIdentity(nextRow, null);
+                    const signature = JSON.stringify({
+                        href: nextIdentity.href || '',
+                        dataId: nextIdentity.dataId || '',
+                        title: nextIdentity.title || '',
+                        isConnected: !!nextRow.isConnected
+                    });
+
+                    if (signature !== lastSeenSignature) {
+                        lastSeenSignature = signature;
+                        this._debugLog('delete-still-matched', {
+                            snapshot: this._describeIdentity(snapshot),
+                            matched: this._describeRow(nextRow)
+                        });
+                    }
+                } else if (lastSeenSignature !== 'gone') {
+                    lastSeenSignature = 'gone';
+                    this._debugLog('delete-row-gone', this._describeIdentity(snapshot));
+                }
                 return !nextRow || !nextRow.isConnected;
             }, 5000, 160);
+
+            if (!removed) {
+                this._debugLog('delete-timeout', this._describeIdentity(snapshot));
+            }
 
             return !!removed;
         }
 
-        _findConversationRowBySnapshot(snapshot) {
+        _findConversationRowBySnapshot(snapshot, { allowTitleFallback = true } = {}) {
             const list = this._getConversationList();
             const rows = this._getConversationRows(list);
 
@@ -810,9 +881,22 @@
                 if (hrefMatch) return hrefMatch;
             }
 
-            if (snapshot.dataId) {
-                const dataMatch = rows.find((row) => this._getConversationDataId(row) === snapshot.dataId);
-                if (dataMatch) return dataMatch;
+            if (!snapshot.href && snapshot.dataId) {
+                const dataMatches = rows.filter((row) => this._getConversationDataId(row) === snapshot.dataId);
+                if (dataMatches.length === 1) {
+                    return dataMatches[0];
+                }
+
+                if (dataMatches.length > 1) {
+                    this._debugLog('identity-ambiguous-data-id', {
+                        snapshot: this._describeIdentity(snapshot),
+                        matches: dataMatches.map((row) => this._describeRow(row, rows.indexOf(row)))
+                    });
+                }
+            }
+
+            if (!allowTitleFallback) {
+                return null;
             }
 
             const titleMatches = rows.filter((row) => this._getConversationTitle(row) === snapshot.title);
