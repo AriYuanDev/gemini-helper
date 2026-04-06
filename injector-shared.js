@@ -160,10 +160,15 @@
     const Utils = {
         debounce(func, wait) {
             let timeout;
-            return function (...args) {
+            const debounced = function (...args) {
                 clearTimeout(timeout);
                 timeout = setTimeout(() => func.apply(this, args), wait);
             };
+            debounced.cancel = () => {
+                clearTimeout(timeout);
+                timeout = null;
+            };
+            return debounced;
         },
 
         isElementVisible(el) {

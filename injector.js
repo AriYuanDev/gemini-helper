@@ -48,7 +48,7 @@
         }
 
         destroy() {
-            // Placeholder for future cleanup
+            this.check.cancel?.();
         }
     }
 

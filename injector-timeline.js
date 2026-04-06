@@ -144,6 +144,8 @@
             this.ui = ui;
             this.scan = Utils.debounce(this._scan.bind(this), 1000);
             this.items = []; // cache
+            this.initialScanTimeoutId = null;
+            this.isDestroyed = false;
 
             // Expanded Deny List
             this.DENY_LIST = G_CONSTANTS.TIMELINE_DENY_LIST || [];
@@ -173,7 +175,14 @@
         }
 
         init() {
-            setTimeout(() => this._scan(), 2000);
+            this.initialScanTimeoutId = setTimeout(() => {
+                this.initialScanTimeoutId = null;
+                if (!Utils.isContextValid() || this.isDestroyed) {
+                    this.destroy();
+                    return;
+                }
+                this._scan();
+            }, 2000);
         }
 
         _hash(str) {
@@ -291,6 +300,11 @@
         }
 
         _scan() {
+            if (this.isDestroyed || !Utils.isContextValid()) {
+                this.destroy();
+                return;
+            }
+
             const specificItems = [];
             const seenIds = new Set(); // Track added IDs to prevent duplicates in current pass
 
@@ -429,7 +443,15 @@
         }
 
         destroy() {
-            // Placeholder for future cleanup
+            if (this.isDestroyed) return;
+            this.isDestroyed = true;
+
+            if (this.initialScanTimeoutId) {
+                clearTimeout(this.initialScanTimeoutId);
+                this.initialScanTimeoutId = null;
+            }
+
+            this.scan.cancel?.();
         }
     }
 
