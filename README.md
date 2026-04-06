@@ -143,16 +143,25 @@ graph TD
 - `storage`: persist per-feature settings.
 - `tabs`: inspect Gemini tabs before showing notifications and reactivate the right Gemini tab from a notification.
 - `sidePanel`: register Gemini inside Chrome’s side panel.
-- `declarativeNetRequest` (+ host access): strip restrictive headers from extension-owned iframes.
+- `declarativeNetRequest`: enable the bundled static ruleset in `rules.json`.
+- `declarativeNetRequestWithHostAccess`: allow that ruleset to modify response headers on the Gemini endpoints used by the side panel iframe.
 - `webRequest`: monitor Gemini API calls for completion detection.
 
 Host permissions: `https://gemini.google.com/*`, `https://alkalimakersuite-pa.clients6.google.com/*`.
+
+The extension only targets Gemini surfaces. The secondary Google host permission is required because Gemini generation traffic and frame responses can originate from `alkalimakersuite-pa.clients6.google.com`, which is also the endpoint affected by the side-panel header overrides.
 
 ---
 
 ## Manual Testing
 
-Use `/Users/zhaozeyi/Documents/gemini cli workspace/Gemini Reminder/TESTING.md` for a focused post-change regression pass covering scroll blocking, notifications, timeline, side panel, default mode, and settings persistence.
+Use [TESTING.md](TESTING.md) for a focused post-change regression pass covering scroll blocking, notifications, timeline, side panel, default mode, and settings persistence.
+
+Current test status:
+- Manual regression coverage exists in `TESTING.md`.
+- No dedicated smoke-test script is included in this repository today.
+- No automated browser test suite is included today.
+- No Playwright, Puppeteer, or Selenium harness is configured in this repository today.
 
 Key maintenance checks after Gemini UI changes:
 - Verify notifications still fire from real `batchexecute` / `StreamGenerate` completions.
@@ -254,7 +263,7 @@ Key maintenance checks after Gemini UI changes:
 
 ## License
 
-MIT License
+This project is licensed under the [MIT License](LICENSE).
 
 ---
 
